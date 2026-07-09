@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>thingbox — the substrate reaches the edge — Lakeshore</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,900&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#05090d; --ink-2:#0a1017; --ink-3:#111a24; --line:#1c2a37; --line-2:#2b3f52;
+  --fg:#d7e2ea; --fg-dim:#8ea3b4; --fg-faint:#52697c;
+  --green:#4ade80; --green-dim:#1f6f43; --red:#ff5c57; --amber:#f2b134; --cyan:#46d3f0; --violet:#b98cff;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  --sans:"IBM Plex Sans",ui-sans-serif,system-ui,sans-serif;
+  --serif:"Fraunces","Iowan Old Style",Georgia,serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:var(--ink); color:var(--fg); font-family:var(--sans);
+  overflow:hidden; -webkit-font-smoothing:antialiased;
+}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:
+    radial-gradient(1200px 700px at 78% -10%, rgba(70,211,240,.10), transparent 60%),
+    radial-gradient(900px 600px at 0% 110%, rgba(185,140,255,.08), transparent 55%),
+    linear-gradient(transparent 0 96%, rgba(255,255,255,.02) 96% 100%) 0 0/100% 34px,
+    linear-gradient(90deg,transparent 0 96%, rgba(255,255,255,.02) 96% 100%) 0 0/34px 100%;
+}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:100;opacity:.035;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");}
+
+.deckbar{position:fixed;top:0;left:0;right:0;height:34px;z-index:50;display:flex;align-items:center;
+  gap:14px;padding:0 18px;font-family:var(--mono);font-size:11px;letter-spacing:.06em;
+  color:var(--fg-faint);border-bottom:1px solid var(--line);background:rgba(5,9,13,.6);backdrop-filter:blur(6px)}
+.deckbar .dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green)}
+.deckbar b{color:var(--fg-dim);font-weight:500}
+.deckbar .spacer{flex:1}
+.counter{position:fixed;top:0;right:0;height:34px;display:flex;align-items:center;padding-right:18px;z-index:51;font-family:var(--mono);font-size:11px;color:var(--fg-dim)}
+.counter i{color:var(--green);font-style:normal}
+
+.rail{position:fixed;bottom:0;left:0;right:0;height:4px;z-index:50;background:var(--line)}
+.rail>span{display:block;height:100%;background:linear-gradient(90deg,var(--cyan),var(--green));
+  box-shadow:0 0 12px rgba(74,222,128,.5);transition:width .5s cubic-bezier(.2,.8,.2,1)}
+
+.slide{position:fixed;inset:34px 0 4px 0;z-index:10;display:none;
+  padding:5.2vh 7vw;overflow:auto;flex-direction:column;justify-content:center}
+.slide.active{display:flex;animation:fade .5s ease both}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.slide.active .r{opacity:0;transform:translateY(14px);animation:rise .62s cubic-bezier(.2,.8,.2,1) forwards}
+.slide.active .r:nth-child(1){animation-delay:.06s}
+.slide.active .r:nth-child(2){animation-delay:.14s}
+.slide.active .r:nth-child(3){animation-delay:.22s}
+.slide.active .r:nth-child(4){animation-delay:.30s}
+.slide.active .r:nth-child(5){animation-delay:.38s}
+.slide.active .r:nth-child(6){animation-delay:.46s}
+.slide.active .r:nth-child(7){animation-delay:.54s}
+.slide.active .r:nth-child(8){animation-delay:.62s}
+@keyframes rise{to{opacity:1;transform:none}}
+
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.24em;text-transform:uppercase;
+  color:var(--cyan);margin-bottom:20px;display:flex;align-items:center;gap:10px}
+.kicker::before{content:"";width:26px;height:1px;background:var(--cyan);display:inline-block}
+.kicker.a{color:var(--amber)}.kicker.a::before{background:var(--amber)}
+h1{font-family:var(--serif);font-weight:900;font-size:clamp(38px,6vw,86px);line-height:.98;
+  letter-spacing:-.02em;color:#fff;max-width:20ch}
+h1 em{font-style:italic;color:var(--green);font-weight:400}
+h2{font-family:var(--serif);font-weight:600;font-size:clamp(26px,3.6vw,46px);line-height:1.05;
+  letter-spacing:-.01em;color:#fff;margin-bottom:8px;max-width:24ch}
+h2 em{font-style:italic;color:var(--cyan);font-weight:400}
+.lead{font-size:clamp(16px,1.7vw,22px);line-height:1.5;color:var(--fg-dim);max-width:56ch;margin-top:18px}
+.lead strong{color:var(--fg);font-weight:600}
+p.body{font-size:clamp(14px,1.35vw,17px);line-height:1.6;color:var(--fg-dim);max-width:62ch}
+.blink{display:inline-block;width:.6ch;height:1.05em;background:var(--green);vertical-align:-.16em;
+  margin-left:.15em;animation:bl 1.05s steps(1) infinite;box-shadow:0 0 10px var(--green)}
+@keyframes bl{50%{opacity:0}}
+
+.code{font-family:var(--mono);font-size:clamp(11px,1.05vw,14px);line-height:1.62;
+  background:linear-gradient(180deg,var(--ink-3),var(--ink-2));border:1px solid var(--line);
+  border-radius:10px;overflow:hidden;box-shadow:0 24px 60px -30px rgba(0,0,0,.9)}
+.code .cbar{display:flex;align-items:center;gap:7px;padding:9px 14px;border-bottom:1px solid var(--line);
+  color:var(--fg-faint);font-size:11px;letter-spacing:.05em}
+.code .cbar u{width:9px;height:9px;border-radius:50%;background:#2b3f52;text-decoration:none}
+.code .cbar u.g{background:var(--green)} .code .cbar u.r{background:var(--red)} .code .cbar u.a{background:var(--amber)}
+.code .cbar span{margin-left:auto;color:var(--fg-faint)}
+.code pre{padding:16px 18px;overflow:auto;white-space:pre;color:var(--fg)}
+.code pre .cm{color:var(--fg-faint);font-style:italic}
+.code pre .kw{color:var(--violet)}
+.code pre .g{color:var(--green)}
+.code pre .r{color:var(--red)}
+.code pre .c{color:var(--cyan)}
+.code pre .a{color:var(--amber)}
+.code pre .s{color:#a5d6a7}
+
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:34px;align-items:center}
+.grid2.tight{gap:26px}
+.wide{max-width:1180px;margin:0 auto;width:100%}
+.chips{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+.chip{font-family:var(--mono);font-size:11px;letter-spacing:.05em;padding:5px 11px;border-radius:100px;
+  border:1px solid var(--line-2);color:var(--fg-dim)}
+.chip.g{color:var(--green);border-color:var(--green-dim);background:rgba(74,222,128,.06)}
+.chip.r{color:var(--red);border-color:#5a2422;background:rgba(255,92,87,.06)}
+.chip.c{color:var(--cyan);border-color:#1d4a57}
+
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px}
+.card{background:var(--ink-2);border:1px solid var(--line);border-radius:12px;padding:20px}
+.card h3{font-family:var(--mono);font-size:12px;letter-spacing:.06em;color:var(--cyan);
+  text-transform:uppercase;margin-bottom:10px;display:flex;gap:8px;align-items:baseline}
+.card h3 b{color:var(--fg-faint);font-weight:400}
+.card p{font-size:14px;line-height:1.5;color:var(--fg-dim)}
+.card.rnd h3{color:var(--amber)}
+
+.quote{font-family:var(--serif);font-style:italic;font-size:clamp(20px,2.6vw,34px);line-height:1.28;
+  color:#fff;max-width:26ch;position:relative}
+.quote::before{content:"\201C";position:absolute;left:-.5em;top:-.35em;color:var(--green);opacity:.5;font-size:2em}
+.src{font-family:var(--mono);font-size:12px;color:var(--fg-faint);margin-top:20px;letter-spacing:.04em}
+
+.res{display:flex;flex-direction:column;gap:12px;font-family:var(--mono);font-size:13px}
+.res a,.res div.ri{display:flex;gap:14px;align-items:baseline;color:var(--fg-dim);text-decoration:none;
+  padding:9px 0;border-bottom:1px solid var(--line)}
+.res .n{color:var(--cyan);width:2.2em;flex:none}
+.res .t{color:var(--fg)}
+.res .d{color:var(--fg-faint);margin-left:auto;text-align:right}
+
+.hint{position:fixed;bottom:14px;right:16px;z-index:50;font-family:var(--mono);font-size:10px;
+  color:var(--fg-faint);letter-spacing:.08em;opacity:.5}
+.note{font-family:var(--mono);font-size:12px;color:var(--fg-faint);margin-top:14px;letter-spacing:.03em}
+.note b{color:var(--fg)}
+
+/* ============================================================= */
+/* #dgm — inline SVG diagram kit                                 */
+/* ============================================================= */
+.dgm{width:100%;margin:0 auto}
+.dgm svg{width:100%;height:auto;overflow:visible;display:block}
+.dgm text{font-family:var(--mono);fill:var(--fg)}
+.dgm .lbl{font-family:var(--mono);font-size:11px;fill:var(--fg-dim);letter-spacing:.02em}
+.dgm .lblg{font-family:var(--serif);font-size:15px;fill:#fff}
+.dgm .cap{font-family:var(--mono);font-size:9.5px;fill:var(--fg-faint);letter-spacing:.06em;text-transform:uppercase}
+.dgm .edge{fill:none;stroke:var(--line-2);stroke-width:1.5}
+.dgm .edge-c{stroke:var(--cyan)} .dgm .edge-g{stroke:var(--green)} .dgm .edge-r{stroke:var(--red)} .dgm .edge-a{stroke:var(--amber)} .dgm .edge-v{stroke:var(--violet)}
+.dgm .node{fill:var(--ink-3);stroke:var(--line-2);stroke-width:1.25}
+.dgm .node-c{stroke:var(--cyan)} .dgm .node-g{stroke:var(--green-dim)} .dgm .node-r{stroke:var(--red)} .dgm .node-a{stroke:var(--amber)}
+.dgm .fill-g{fill:var(--green)} .dgm .fill-r{fill:var(--red)} .dgm .fill-c{fill:var(--cyan)} .dgm .fill-a{fill:var(--amber)} .dgm .fill-d{fill:var(--fg-dim)} .dgm .fill-v{fill:var(--violet)}
+.dgm .glow-g{filter:drop-shadow(0 0 6px rgba(74,222,128,.55))}
+.dgm .glow-c{filter:drop-shadow(0 0 6px rgba(70,211,240,.5))}
+.dgm .glow-r{filter:drop-shadow(0 0 6px rgba(255,92,87,.5))}
+.dgm .glow-a{filter:drop-shadow(0 0 6px rgba(242,177,52,.5))}
+.dgm .soft{fill:rgba(70,211,240,.06)} .dgm .soft-g{fill:rgba(74,222,128,.06)} .dgm .soft-r{fill:rgba(255,92,87,.07)} .dgm .soft-a{fill:rgba(242,177,52,.07)}
+.dgm .dash{stroke-dasharray:4 4}
+.dgm .draw{stroke-dasharray:1;stroke-dashoffset:1}
+.slide.active .dgm .draw{animation:dgmDraw 1.05s cubic-bezier(.4,.6,.2,1) forwards}
+@keyframes dgmDraw{to{stroke-dashoffset:0}}
+.dgm .pop{opacity:0}
+.slide.active .dgm .pop{animation:dgmPop .55s cubic-bezier(.2,.8,.2,1) forwards}
+@keyframes dgmPop{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}
+.dgm .pop{transform-box:fill-box;transform-origin:center}
+.slide.active .dgm .flow{animation:dgmFlow 2.6s linear infinite}
+@keyframes dgmFlow{from{offset-distance:0%}to{offset-distance:100%}}
+.slide.active .dgm .pulse{animation:dgmPulse 2.2s ease-in-out infinite}
+@keyframes dgmPulse{0%,100%{opacity:.45}50%{opacity:1}}
+/* ============================================================= */
+</style>
+</head>
+<body>
+
+<div class="deckbar">
+  <span class="dot"></span>
+  <b>lakeshore</b> / presentations / <b>07 · thingbox — the substrate at the edge</b>
+  <span class="spacer"></span>
+  <span>ADR&nbsp;0011 · 0012 · 0014 · 0017</span>
+</div>
+<div class="counter"><i id="cur">01</i> / <span id="tot">14</span></div>
+<div class="rail"><span id="railfill"></span></div>
+<div class="hint">← → space · f fullscreen</div>
+
+<!-- 1 COVER -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">Agentic Software Factory · deck 07 · the apps</div>
+    <h1 class="r">thingbox: the substrate reaches the <em>edge</em>.<span class="blink"></span></h1>
+    <p class="lead r">One Go binary is both the <strong>cloud hub</strong> and the <strong>edge agent</strong> — a fleet of Raspberry Pis driven from a laptop. The platform's <strong>documented archetype exception</strong>: no <code style="font-family:var(--mono);color:var(--cyan)">saas/boot.Run</code>, NATS instead of HTTP — yet it still declares its planes and adopts the chokepoints. The floor extends to hardware.</p>
+    <div class="chips r" style="margin-top:26px">
+      <span class="chip c">hub + agent · one binary</span>
+      <span class="chip c">NATS/JetStream device plane</span>
+      <span class="chip g">AsyncAPI 3.x → generated subjects</span>
+      <span class="chip r">no cgo · ARM cross-compile</span>
+    </div>
+  </div>
+</section>
+
+<!-- 2 HUB ↔ DEVICE FLEET (HERO — radial hub) -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">The shape of the system · hub &amp; spokes</div>
+    <h2 class="r" style="margin-bottom:6px">One hub. N Pis in the wild. One outbound wire each — <em>NAT-proof</em>.</h2>
+    <div class="dgm r" style="max-width:900px;margin-top:14px">
+    <svg viewBox="0 0 900 420" role="img" aria-label="hub and device fleet">
+      <defs>
+        <marker id="ahub" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" fill="none" stroke="var(--cyan)" stroke-width="1.3"/></marker>
+      </defs>
+      <!-- NATS spokes: device -> hub (one outbound conn each) -->
+      <path class="edge edge-c draw" pathLength="1" d="M170,80  L420,190" marker-end="url(#ahub)"/>
+      <path class="edge edge-c draw" pathLength="1" style="animation-delay:.08s" d="M120,210 L420,205" marker-end="url(#ahub)"/>
+      <path class="edge edge-c draw" pathLength="1" style="animation-delay:.16s" d="M170,340 L420,220" marker-end="url(#ahub)"/>
+      <path class="edge edge-c draw" pathLength="1" style="animation-delay:.24s" d="M730,80  L480,190" marker-end="url(#ahub)"/>
+      <path class="edge edge-c draw" pathLength="1" style="animation-delay:.32s" d="M780,210 L480,205" marker-end="url(#ahub)"/>
+      <!-- WireGuard tunnels: dashed violet overlay on two devices -->
+      <path class="edge edge-v dash draw" pathLength="1" style="animation-delay:.5s" d="M170,80 C300,120 340,160 418,192"/>
+      <path class="edge edge-v dash draw" pathLength="1" style="animation-delay:.6s" d="M730,80 C600,120 560,160 482,192"/>
+      <!-- flowing packets on the plane -->
+      <circle r="3" class="fill-c glow-c flow" style="offset-path:path('M120,210 L420,205')"/>
+      <circle r="3" class="fill-c glow-c flow" style="offset-path:path('M480,205 L780,210');animation-delay:1.3s"/>
+      <!-- HUB core -->
+      <g class="pop" style="animation-delay:.2s">
+        <circle class="node node-c glow-c" cx="450" cy="205" r="66"/>
+        <text class="lblg" x="450" y="196" text-anchor="middle">the hub</text>
+        <text class="cap" x="450" y="216" text-anchor="middle">internal/hub · cloud VM</text>
+        <text class="cap" x="450" y="232" text-anchor="middle" style="fill:var(--cyan)">natsd + Postgres</text>
+      </g>
+      <!-- device spokes -->
+      <g class="pop" style="animation-delay:.3s"><rect class="node node-g" x="90" y="55" width="132" height="52" rx="10"/><text class="lbl" x="156" y="79" text-anchor="middle">Pi · dev_a1</text><text class="cap fill-g" x="156" y="95" text-anchor="middle" style="fill:var(--green)">pkg/agent</text></g>
+      <g class="pop" style="animation-delay:.38s"><rect class="node node-g" x="40" y="185" width="132" height="52" rx="10"/><text class="lbl" x="106" y="209" text-anchor="middle">Pi · dev_b2</text><text class="cap fill-g" x="106" y="225" text-anchor="middle" style="fill:var(--green)">pkg/agent</text></g>
+      <g class="pop" style="animation-delay:.46s"><rect class="node node-g" x="90" y="315" width="132" height="52" rx="10"/><text class="lbl" x="156" y="339" text-anchor="middle">Pi · dev_c3</text><text class="cap fill-g" x="156" y="355" text-anchor="middle" style="fill:var(--green)">pkg/agent</text></g>
+      <g class="pop" style="animation-delay:.54s"><rect class="node node-g" x="678" y="55" width="132" height="52" rx="10"/><text class="lbl" x="744" y="79" text-anchor="middle">Pi · dev_d4</text><text class="cap fill-g" x="744" y="95" text-anchor="middle" style="fill:var(--green)">pkg/agent</text></g>
+      <g class="pop" style="animation-delay:.62s"><rect class="node node-g" x="728" y="185" width="132" height="52" rx="10"/><text class="lbl" x="794" y="209" text-anchor="middle">Pi · dev_e5</text><text class="cap fill-g" x="794" y="225" text-anchor="middle" style="fill:var(--green)">pkg/agent</text></g>
+      <!-- legend -->
+      <g class="pop" style="animation-delay:.8s" transform="translate(300,360)">
+        <line class="edge edge-c" x1="0" y1="10" x2="34" y2="10"/><text class="cap" x="42" y="14">NATS device plane · one outbound conn/device</text>
+        <line class="edge edge-v dash" x1="0" y1="30" x2="34" y2="30"/><text class="cap" x="42" y="34">per-device WireGuard tunnel · ADR 0011</text>
+      </g>
+    </svg>
+    </div>
+    <p class="note r" style="margin-top:10px">Each Pi holds <b>one outbound NATS/JetStream connection</b> — the hub is the only ingress, no inbound port through the café NAT. A laptop drives the whole fleet.</p>
+  </div>
+</section>
+
+<!-- 3 FIRST PRINCIPLES -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">First principles · the edge changes the physics</div>
+    <h2 class="r">A device in the wild has <em>no operator, no SSH, and a flaky link.</em></h2>
+    <div class="grid2 tight" style="margin-top:26px">
+      <div class="dgm r" style="max-width:520px">
+      <svg viewBox="0 0 520 300" role="img" aria-label="four edge facts fall to one answer">
+        <defs><marker id="ahfp" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" fill="none" stroke="var(--green)" stroke-width="1.3"/></marker></defs>
+        <!-- four fact chips -->
+        <g class="pop"><rect class="node node-r soft-r" x="10" y="20" width="210" height="46" rx="8"/><text class="lbl" x="24" y="40">no inbound route</text><text class="cap" x="24" y="56">nobody to run a command</text></g>
+        <g class="pop" style="animation-delay:.1s"><rect class="node node-r soft-r" x="10" y="78" width="210" height="46" rx="8"/><text class="lbl" x="24" y="98">delivery not idempotent</text><text class="cap" x="24" y="114">"do X now" dies mid-link</text></g>
+        <g class="pop" style="animation-delay:.2s"><rect class="node node-r soft-r" x="10" y="136" width="210" height="46" rx="8"/><text class="lbl" x="24" y="156">independent version-skew</text><text class="cap" x="24" y="172">no coordinated redeploy</text></g>
+        <g class="pop" style="animation-delay:.3s"><rect class="node node-r soft-r" x="10" y="194" width="210" height="46" rx="8"/><text class="lbl" x="24" y="214">host state leaks</text><text class="cap" x="24" y="230">panel, tunnel outlive proc</text></g>
+        <!-- funnel arrows -->
+        <path class="edge edge-g draw" pathLength="1" style="animation-delay:.5s" d="M226,43  C300,60 320,110 372,138" marker-end="url(#ahfp)"/>
+        <path class="edge edge-g draw" pathLength="1" style="animation-delay:.55s" d="M226,101 C300,110 320,120 372,142" marker-end="url(#ahfp)"/>
+        <path class="edge edge-g draw" pathLength="1" style="animation-delay:.6s"  d="M226,159 C300,150 320,148 372,148" marker-end="url(#ahfp)"/>
+        <path class="edge edge-g draw" pathLength="1" style="animation-delay:.65s" d="M226,217 C300,200 320,180 372,158" marker-end="url(#ahfp)"/>
+        <!-- one answer -->
+        <g class="pop" style="animation-delay:.8s"><rect class="node node-g glow-g" x="372" y="118" width="140" height="62" rx="11"/><text class="lblg fill-g" x="442" y="144" text-anchor="middle" style="fill:var(--green);font-size:13px">desired state</text><text class="lblg fill-g" x="442" y="162" text-anchor="middle" style="fill:var(--green);font-size:13px">+ convergence</text></g>
+        <text class="cap" x="442" y="200" text-anchor="middle">declared once</text>
+      </svg>
+      </div>
+      <div class="code r">
+        <div class="cbar"><u class="r"></u><u class="a"></u><u class="g"></u> the edge invariant <span>apps/thingbox/CLAUDE.md</span></div>
+<pre><span class="cm">// Device transport is NATS/JetStream, not HTTP —</span>
+<span class="cm">// subjects in pkg/subjects (append-only: field</span>
+<span class="cm">// agents must survive a hub upgrade without a</span>
+<span class="cm">// coordinated redeploy).</span>
+
+<span class="cm">// No cgo, ever — ARM cross-compile is</span>
+<span class="cm">// non-negotiable (pgx, modernc.org/sqlite,</span>
+<span class="cm">// never a cgo sqlite driver).</span></pre>
+        <p class="note" style="margin:0;padding:12px 16px">Every choice below falls out of these four facts — the answer the platform gives everywhere: <b style="color:var(--green)">desired state + convergence</b>.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 4 THE ARCHETYPE EXCEPTION (two-halves + plug) -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">Placing it in the factory · the documented exception</div>
+    <h2 class="r">Exception to the <em>shape</em>, not to the <em>method</em>.</h2>
+    <div class="dgm r" style="max-width:1000px;margin-top:20px">
+    <svg viewBox="0 0 1000 340" role="img" aria-label="archetype exception plugs into the substrate">
+      <defs><marker id="ahae" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" fill="none" stroke="var(--green)" stroke-width="1.3"/></marker></defs>
+      <!-- LEFT: the canon shape -->
+      <g class="pop"><rect class="node node-c soft" x="20" y="30" width="300" height="120" rx="12"/>
+        <text class="cap" x="40" y="56" style="fill:var(--cyan)">the canon · moneybox, socialbox…</text>
+        <text class="lblg" x="40" y="84">config.Load → boot.Spec → boot.Run</text>
+        <text class="lbl" x="40" y="110">SPA + cookie sessions, per-tenant RLS,</text>
+        <text class="lbl" x="40" y="128">boot.Run owns the fixed bring-up</text>
+      </g>
+      <!-- the "≠ shape" break -->
+      <g class="pop" style="animation-delay:.15s"><rect class="node node-r" x="130" y="168" width="80" height="40" rx="8"/><text class="lbl fill-r" x="170" y="193" text-anchor="middle" style="fill:var(--red)">≠ shape</text></g>
+      <!-- thingbox -->
+      <g class="pop" style="animation-delay:.25s"><rect class="node node-g soft-g" x="20" y="222" width="300" height="94" rx="12"/>
+        <text class="cap" x="40" y="248" style="fill:var(--green)">thingbox — the exception</text>
+        <text class="lblg" x="40" y="274" style="font-size:14px">bearer-token IoT hub + edge runtime</text>
+        <text class="lbl" x="40" y="298">hub/agent split · one shared org · NATS wire</text>
+      </g>
+      <!-- plug edges into the substrate -->
+      <path class="edge edge-g draw" pathLength="1" style="animation-delay:.5s" d="M320,262 C420,262 460,150 560,150" marker-end="url(#ahae)"/>
+      <text class="cap fill-g" x="415" y="200" text-anchor="middle" style="fill:var(--green)">= method</text>
+      <!-- RIGHT: the substrate it still plugs into -->
+      <g class="pop" style="animation-delay:.55s"><rect class="node node-g glow-g" x="560" y="40" width="410" height="260" rx="14"/>
+        <text class="lblg fill-g" x="765" y="72" text-anchor="middle" style="fill:var(--green)">the substrate method</text>
+      </g>
+      <g class="pop" style="animation-delay:.65s"><rect class="node" x="584" y="96" width="362" height="42" rx="8"/><text class="lbl" x="602" y="122">declare the plane · AsyncAPI 3.x</text></g>
+      <g class="pop" style="animation-delay:.73s"><rect class="node" x="584" y="148" width="362" height="42" rx="8"/><text class="lbl" x="602" y="174">generate the ports · subjectsgen</text></g>
+      <g class="pop" style="animation-delay:.81s"><rect class="node" x="584" y="200" width="362" height="42" rx="8"/><text class="lbl" x="602" y="226">gate the effects · curated MCP · automation</text></g>
+      <g class="pop" style="animation-delay:.89s"><rect class="node node-c" x="584" y="252" width="362" height="42" rx="8"/><text class="lbl fill-c" x="602" y="278" style="fill:var(--cyan)">converge to desired state · reconcilers</text></g>
+    </svg>
+    </div>
+    <p class="note r" style="margin-top:14px">Being the exception to the <i>shape</i> is not being the exception to the <i>method</i>. The substrate's method reaches all the way to the kernel of a Pi.</p>
+  </div>
+</section>
+
+<!-- 5 THE DEVICE PLANE AS ASYNCAPI (subject-tree diagram + code) -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">Substrate adoption · declare the plane</div>
+    <h2 class="r">The device wire is a <em>spec</em>. AsyncAPI 3.x is the honest home for a NATS plane.</h2>
+    <div class="grid2" style="margin-top:20px">
+      <div class="dgm r" style="max-width:520px">
+      <svg viewBox="0 0 520 340" role="img" aria-label="NATS subject tree scoped by device id">
+        <defs><marker id="aht" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto"><path d="M0,0 L5,3 L0,6" fill="none" stroke="var(--line-2)" stroke-width="1.2"/></marker></defs>
+        <!-- root -->
+        <g class="pop"><rect class="node node-c" x="14" y="140" width="180" height="52" rx="10"/><text class="lbl fill-c" x="30" y="163" style="fill:var(--cyan)">device.{deviceId}.*</text><text class="cap" x="30" y="180">scoped: touches only its own</text></g>
+        <!-- branch edges -->
+        <path class="edge draw" pathLength="1" style="animation-delay:.2s" d="M194,150 C250,120 270,60  320,58" marker-end="url(#aht)"/>
+        <path class="edge draw" pathLength="1" style="animation-delay:.28s" d="M194,158 C250,140 270,112 320,110" marker-end="url(#aht)"/>
+        <path class="edge draw" pathLength="1" style="animation-delay:.36s" d="M194,166 C250,166 270,164 320,164" marker-end="url(#aht)"/>
+        <path class="edge draw" pathLength="1" style="animation-delay:.44s" d="M194,178 C250,196 270,216 320,218" marker-end="url(#aht)"/>
+        <path class="edge draw" pathLength="1" style="animation-delay:.52s" d="M194,186 C250,222 270,270 320,272" marker-end="url(#aht)"/>
+        <!-- leaves -->
+        <g class="pop" style="animation-delay:.3s"><rect class="node" x="320" y="36" width="186" height="42" rx="8"/><text class="lbl" x="336" y="56">.app.deploy</text><text class="cap fill-a" x="336" y="70" style="fill:var(--amber)">hub→edge · req/reply</text></g>
+        <g class="pop" style="animation-delay:.38s"><rect class="node" x="320" y="88" width="186" height="42" rx="8"/><text class="lbl" x="336" y="108">.rpc</text><text class="cap" x="336" y="122">one-shot command</text></g>
+        <g class="pop" style="animation-delay:.46s"><rect class="node" x="320" y="142" width="186" height="42" rx="8"/><text class="lbl" x="336" y="162">.vpn</text><text class="cap" x="336" y="176">WireGuard config pull</text></g>
+        <g class="pop" style="animation-delay:.54s"><rect class="node" x="320" y="196" width="186" height="42" rx="8"/><text class="lbl" x="336" y="216">.screenshot</text><text class="cap" x="336" y="230">display capture</text></g>
+        <g class="pop" style="animation-delay:.62s"><rect class="node" x="320" y="250" width="186" height="42" rx="8"/><text class="lbl fill-g" x="336" y="270" style="fill:var(--green)">.app.state</text><text class="cap" x="336" y="284">edge→hub · every 30s</text></g>
+        <text class="cap" x="413" y="316" text-anchor="middle" style="fill:var(--fg-faint)">…29 channels total · append-only</text>
+      </svg>
+      </div>
+      <div class="code r">
+        <div class="cbar"><u class="g"></u><u></u><u></u> api/subjects.yaml <span>AsyncAPI 3.0.0 · 29 channels</span></div>
+<pre><span class="c">asyncapi:</span> <span class="s">3.0.0</span>
+<span class="c">info:</span>
+  <span class="c">title:</span> thingbox device plane (hub ↔ edge)
+<span class="c">channels:</span>
+  <span class="g">deviceAppDeploy:</span>
+    <span class="c">address:</span> device.{deviceId}.app.deploy
+    <span class="a">x-direction:</span> hub→edge, request/reply
+  <span class="g">deviceRPC:</span>
+    <span class="c">address:</span> device.{deviceId}.rpc
+  <span class="g">deviceVPN:</span>
+    <span class="c">address:</span> device.{deviceId}.vpn
+  <span class="cm"># …29 total: status, telemetry, ota, proxy,</span>
+  <span class="cm"># display, camera, display.input, twin-bucket</span></pre>
+        <p class="note" style="margin:0;padding:12px 16px">An OpenAPI <i>paths</i> doc cannot express a NATS subject address template. Identity is baked in: <code style="color:var(--fg)">{deviceId}</code> is the immutable <code style="color:var(--fg)">dev_…</code> id — <b>tenancy at the subject namespace</b>.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 6 GENERATOR + APPEND-ONLY LOCK (pipeline diagram + 2 code) -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">Substrate adoption · generate the ports, gate the drift</div>
+    <h2 class="r"><code style="font-family:var(--mono);color:var(--cyan);font-size:.8em">subjectsgen</code> transcribes the spec to Go. A lock makes <em>append-only</em> mechanical.</h2>
+    <div class="dgm r" style="max-width:1000px;margin-top:14px">
+    <svg viewBox="0 0 1000 150" role="img" aria-label="spec to generated subjects gated by an append-only lock">
+      <defs><marker id="ahg" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--cyan)" stroke-width="1.4"/></marker>
+        <marker id="ahgr" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--red)" stroke-width="1.4"/></marker></defs>
+      <path class="edge edge-c draw" pathLength="1" d="M210,60 H285" marker-end="url(#ahg)"/>
+      <path class="edge edge-c draw" pathLength="1" style="animation-delay:.15s" d="M475,60 H550" marker-end="url(#ahg)"/>
+      <path class="edge edge-c draw" pathLength="1" style="animation-delay:.3s" d="M740,60 H815" marker-end="url(#ahg)"/>
+      <!-- lock gate diff back -->
+      <path class="edge edge-a dash draw" pathLength="1" style="animation-delay:.5s" d="M907,88 V128 H360 V88" marker-end="url(#ahg)"/>
+      <text class="cap fill-a" x="620" y="122" text-anchor="middle" style="fill:var(--amber)">diff freshly-built model vs committed lock</text>
+      <g class="pop"><rect class="node node-g" x="30" y="36" width="180" height="48" rx="9"/><text class="lbl fill-g" x="120" y="58" text-anchor="middle" style="fill:var(--green)">api/subjects.yaml</text><text class="cap" x="120" y="74" text-anchor="middle">AsyncAPI 3.x</text></g>
+      <g class="pop" style="animation-delay:.15s"><rect class="node node-c" x="285" y="36" width="190" height="48" rx="9"/><text class="lbl fill-c" x="380" y="58" text-anchor="middle" style="fill:var(--cyan)">subjectsgen</text><text class="cap" x="380" y="74" text-anchor="middle">generic transform</text></g>
+      <g class="pop" style="animation-delay:.3s"><rect class="node" x="550" y="36" width="190" height="48" rx="9"/><text class="lbl" x="645" y="58" text-anchor="middle">pkg/subjects</text><text class="cap" x="645" y="74" text-anchor="middle">builders · structs · consts</text></g>
+      <g class="pop" style="animation-delay:.45s"><rect class="node node-a glow-a" x="815" y="30" width="160" height="60" rx="10"/><text class="lbl fill-a" x="895" y="54" text-anchor="middle" style="fill:var(--amber)">subjects.lock.json</text><text class="cap" x="895" y="72" text-anchor="middle">removal = FAIL · add = pass</text></g>
+    </svg>
+    </div>
+    <div class="grid2" style="margin-top:16px">
+      <div class="code r">
+        <div class="cbar"><u class="g"></u><u></u><u></u> pkg/subjects/subjects.gen.go <span>DO NOT EDIT</span></div>
+<pre><span class="cm">// Code generated by tools/subjectsgen from</span>
+<span class="cm">// api/subjects.yaml. DO NOT EDIT.</span>
+<span class="kw">package</span> subjects
+
+<span class="cm">// DeviceAppState edge→hub, pub. level-triggered</span>
+<span class="cm">// per-app status, re-published every 30s so</span>
+<span class="cm">// hub restarts converge.</span>
+<span class="kw">func</span> <span class="g">DeviceAppState</span>(deviceID <span class="c">string</span>) <span class="c">string</span> {
+    <span class="kw">return</span> fmt.Sprintf(<span class="s">"device.%s.app.state"</span>, deviceID)
+}</pre>
+      </div>
+      <div class="code r">
+        <div class="cbar"><u class="r"></u><u></u><u></u> tools/subjectsgen/main.go <span>verbatim</span></div>
+<pre><span class="cm">// the generator writes a subjects.lock.json</span>
+<span class="cm">// inventory ... Every run diffs the freshly-built</span>
+<span class="cm">// model against the committed lock and FAILS on</span>
+<span class="cm">// any REMOVAL or type change; additions pass.</span>
+<span class="cm">// This turns the append-only contract from a</span>
+<span class="cm">// PROTOCOL.md sentence into a mechanical gate.</span></pre>
+        <p class="note" style="margin:0;padding:10px 16px">A wire promise no reviewer has to remember — the gate remembers.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 7 OTA / CONVERGENCE (reconciler loop diagram + code) -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">The load-bearing pattern · level-triggered convergence</div>
+    <h2 class="r">Everything at the edge is a <em>reconciler</em> to desired state.</h2>
+    <div class="grid2" style="margin-top:18px">
+      <div class="dgm r" style="max-width:520px">
+      <svg viewBox="0 0 520 320" role="img" aria-label="OTA convergence loop with health gate and auto-revert">
+        <defs><marker id="ahl" markerWidth="9" markerHeight="9" refX="6" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--green)" stroke-width="1.4"/></marker>
+          <marker id="ahlr" markerWidth="9" markerHeight="9" refX="6" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--red)" stroke-width="1.4"/></marker></defs>
+        <!-- desired state row (top) -->
+        <g class="pop"><rect class="node node-c" x="120" y="10" width="280" height="46" rx="9"/><text class="lbl fill-c" x="260" y="32" text-anchor="middle" style="fill:var(--cyan)">desired: deployments table</text><text class="cap" x="260" y="48" text-anchor="middle">newest per (app, target)</text></g>
+        <!-- loop arrows -->
+        <path class="edge edge-g draw" pathLength="1" d="M260,56 V96" marker-end="url(#ahl)"/>
+        <path class="edge edge-g draw" pathLength="1" style="animation-delay:.2s" d="M260,158 V196" marker-end="url(#ahl)"/>
+        <path class="edge edge-g draw" pathLength="1" style="animation-delay:.4s" d="M340,222 C430,222 430,110 402,80" marker-end="url(#ahl)"/>
+        <!-- agent reconcile -->
+        <g class="pop" style="animation-delay:.15s"><rect class="node node-g" x="120" y="96" width="280" height="62" rx="9"/><text class="lblg fill-g" x="260" y="122" text-anchor="middle" style="fill:var(--green);font-size:13px">agent reconciles on-device</text><text class="cap" x="260" y="142" text-anchor="middle">reported via device.&lt;id&gt;.app.state</text></g>
+        <!-- health gate -->
+        <g class="pop" style="animation-delay:.3s"><rect class="node node-a" x="120" y="196" width="280" height="52" rx="9"/><text class="lbl fill-a" x="260" y="220" text-anchor="middle" style="fill:var(--amber)">health-gate</text><text class="cap" x="260" y="236" text-anchor="middle">pass? → converged   ·   fail? → revert</text></g>
+        <!-- converged -->
+        <g class="pop" style="animation-delay:.45s"><rect class="node node-g glow-g" x="120" y="272" width="150" height="40" rx="9"/><text class="lbl fill-g" x="195" y="297" text-anchor="middle" style="fill:var(--green)">✓ converged</text></g>
+        <!-- auto-revert -->
+        <path class="edge edge-r dash draw" pathLength="1" style="animation-delay:.5s" d="M300,248 C360,270 380,270 400,248" marker-end="url(#ahlr)"/>
+        <g class="pop" style="animation-delay:.55s"><rect class="node node-r soft-r" x="300" y="272" width="150" height="40" rx="9"/><text class="lbl fill-r" x="375" y="297" text-anchor="middle" style="fill:var(--red)">↩ auto-revert</text></g>
+      </svg>
+      </div>
+      <div class="code r">
+        <div class="cbar"><u class="a"></u><u></u><u></u> internal/hub/deploy.go <span>the deployer</span></div>
+<pre><span class="cm">// deployer converges devices toward the newest</span>
+<span class="cm">// deployment per (app, target). Desired state lives</span>
+<span class="cm">// in the deployments table; reported state arrives</span>
+<span class="cm">// via device.&lt;id&gt;.app.state. Offline devices are</span>
+<span class="cm">// skipped and converge when they return —</span>
+<span class="cm">// deployments survive reboots, network loss, and</span>
+<span class="cm">// hub restarts by construction.</span>
+<span class="kw">type</span> deployer <span class="kw">struct</span> {
+    st       *store.Store
+    ns       *natsd.Server
+    lastPush map[<span class="c">string</span>]time.Time
+    devHolds map[<span class="c">string</span>]time.Time <span class="cm">// dev-session guard</span>
+}</pre>
+        <p class="note" style="margin:0;padding:10px 16px">Offline devices are skipped and converge on return; the agent re-publishes state every 30s so a hub restart re-derives the whole fleet.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 8 WIREGUARD (code kept) -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">A core primitive · per-device WireGuard</div>
+    <h2 class="r">The VPN is a <em>reconciled tunnel</em>, backend-agnostic, keys that never leave the node.</h2>
+    <div class="grid2" style="margin-top:22px">
+      <div class="code r">
+        <div class="cbar"><u class="g"></u><u></u><u></u> internal/wg/wg.go <span>ADR 0011</span></div>
+<pre><span class="cm">// Two backends implement the Engine interface:</span>
+<span class="cm">//  - wgkernel  — kernel WireGuard via wgctrl +</span>
+<span class="cm">//    netlink, the production path on Linux/Pi.</span>
+<span class="cm">//  - wgnetstack — userspace wireguard-go over a</span>
+<span class="cm">//    gVisor netstack, the dependency-free,</span>
+<span class="cm">//    privilege-free path used by tests and CI.</span>
+
+<span class="cm">// Keys are Curve25519 ... the private key is</span>
+<span class="cm">// generated on the node and never leaves it.</span></pre>
+      </div>
+      <div class="r">
+        <p class="body">The agent's <code style="font-family:var(--mono);color:var(--cyan)">vpnAgent.reconcile()</code> asks the hub for this device's config on <code style="font-family:var(--mono)">device.&lt;id&gt;.vpn</code> and converges the local tunnel — <b>up when enabled, torn down when not</b>. Re-IP the pool or rotate the hub key and the stale tunnel is rebuilt from scratch.</p>
+        <div class="code r" style="margin-top:14px">
+          <div class="cbar"><u class="g"></u><u></u><u></u> pkg/agent/vpn.go <span>converge</span></div>
+<pre><span class="kw">if</span> !cfg.Enabled {
+    v.teardown(); <span class="kw">return</span>
+}
+<span class="kw">if</span> err := v.bringUp(cfg); err != nil {
+    slog.Error(<span class="s">"vpn bring-up failed"</span>, <span class="s">"error"</span>, err)
+}</pre>
+        </div>
+        <p class="note">Same fake-behind-an-interface rule as the whole platform: the userspace netstack backend runs the data-plane e2e tests offline.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 9 DISPLAY APPLIANCE STACK (layered diagram + code) -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">The Display appliance · ADR 0012 / 0014</div>
+    <h2 class="r">One policy, <em>two drivers</em>: KMS/cage or SPI/fbdev, auto-picked per output.</h2>
+    <div class="grid2" style="margin-top:18px">
+      <div class="dgm r" style="max-width:520px">
+      <svg viewBox="0 0 520 330" role="img" aria-label="display stack from KMS DRM up to CDP screenshots">
+        <defs><marker id="ahd" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" fill="none" stroke="var(--green)" stroke-width="1.3"/></marker></defs>
+        <!-- vertical stack of layers -->
+        <g class="pop"><rect class="node node-g" x="90" y="14" width="340" height="46" rx="9"/><text class="lbl fill-g" x="110" y="38" style="fill:var(--green)">CDP screenshots · Navigate in place</text><text class="cap" x="410" y="41" text-anchor="end">Chrome DevTools</text></g>
+        <g class="pop" style="animation-delay:.1s"><rect class="node" x="90" y="72" width="340" height="46" rx="9"/><text class="lbl" x="110" y="96">Chromium</text><text class="cap" x="410" y="99" text-anchor="end">the browser</text></g>
+        <g class="pop" style="animation-delay:.2s"><rect class="node" x="90" y="130" width="340" height="46" rx="9"/><text class="lbl" x="110" y="154">cage</text><text class="cap" x="410" y="157" text-anchor="end">Wayland kiosk</text></g>
+        <g class="pop" style="animation-delay:.3s"><rect class="node node-c" x="90" y="188" width="340" height="46" rx="9"/><text class="lbl fill-c" x="110" y="212" style="fill:var(--cyan)">KMS / DRM</text><text class="cap" x="410" y="215" text-anchor="end">the panel</text></g>
+        <!-- up arrows -->
+        <path class="edge edge-g draw" pathLength="1" d="M260,188 V176" marker-end="url(#ahd)"/>
+        <path class="edge edge-g draw" pathLength="1" style="animation-delay:.15s" d="M260,130 V118" marker-end="url(#ahd)"/>
+        <path class="edge edge-g draw" pathLength="1" style="animation-delay:.3s" d="M260,72 V60" marker-end="url(#ahd)"/>
+        <!-- fbdev side path -->
+        <path class="edge edge-a dash draw" pathLength="1" style="animation-delay:.4s" d="M90,211 C40,211 40,260 90,260"/>
+        <g class="pop" style="animation-delay:.5s"><rect class="node node-a soft-a" x="90" y="240" width="340" height="42" rx="9"/><text class="lbl fill-a" x="110" y="266" style="fill:var(--amber)">fbdev · /dev/fb1</text><text class="cap" x="410" y="268" text-anchor="end">SPI panels (ILI9486)</text></g>
+        <text class="cap" x="260" y="308" text-anchor="middle">driver-per-output · {kms · fbdev · demo}</text>
+      </svg>
+      </div>
+      <div class="code r">
+        <div class="cbar"><u class="g"></u><u></u><u></u> pkg/agent/display.go <span>the capability broker</span></div>
+<pre><span class="cm">// displayOps are the privileged host primitives</span>
+<span class="cm">// the display broker drives.</span>
+<span class="kw">type</span> displayOps <span class="kw">interface</span> {
+    Connectors() ([]Connector, <span class="c">error</span>)
+    StartSession(url <span class="c">string</span>, rot <span class="c">int</span>) <span class="c">error</span> <span class="cm">// cage+chromium</span>
+    Screenshot() ([]<span class="c">byte</span>, <span class="c">error</span>)  <span class="cm">// grim -> JPEG</span>
+    CDPScreenshot() ([]<span class="c">byte</span>, <span class="c">error</span>) <span class="cm">// Chrome DevTools</span>
+    Navigate(url <span class="c">string</span>) <span class="c">error</span>      <span class="cm">// CDP, no restart</span>
+    VNCPort() <span class="c">int</span>                    <span class="cm">// loopback wayvnc</span>
+}</pre>
+        <p class="note" style="margin:0;padding:10px 16px">Broker is <b>kernel, not an app</b>: <code style="color:var(--fg)">Apply</code> converges the panel; <code style="color:var(--fg)">Revert</code> tears it down — <i>"driver-per-output ... so one family's failure never blanks the other."</i></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 10 ONBOARDING FLOW (flow diagram + code) -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">Onboarding · zero-touch Wi-Fi provisioning</div>
+    <h2 class="r">A headless Pi has no network. So the device <em>becomes</em> the network.</h2>
+    <div class="grid2" style="margin-top:18px">
+      <div class="dgm r" style="max-width:520px">
+      <svg viewBox="0 0 520 300" role="img" aria-label="onboarding flow from no wifi to joins hub via captive portal or ble usb">
+        <defs><marker id="aho" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" fill="none" stroke="var(--cyan)" stroke-width="1.3"/></marker>
+          <marker id="ahog" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" fill="none" stroke="var(--green)" stroke-width="1.3"/></marker></defs>
+        <!-- start -->
+        <g class="pop"><rect class="node node-r" x="10" y="120" width="130" height="56" rx="10"/><text class="lbl fill-r" x="75" y="144" text-anchor="middle" style="fill:var(--red)">no Wi-Fi Pi</text><text class="cap" x="75" y="160" text-anchor="middle">headless, in the wild</text></g>
+        <!-- fork to two on-ramps -->
+        <path class="edge edge-c draw" pathLength="1" d="M140,138 C180,110 200,66 250,58" marker-end="url(#aho)"/>
+        <path class="edge edge-c draw" pathLength="1" style="animation-delay:.15s" d="M140,160 C180,190 200,232 250,240" marker-end="url(#aho)"/>
+        <!-- ramp A: captive portal -->
+        <g class="pop" style="animation-delay:.2s"><rect class="node node-a soft-a" x="250" y="24" width="230" height="70" rx="10"/><text class="lbl fill-a" x="266" y="46" style="fill:var(--amber)">captive portal</text><text class="cap" x="266" y="62">NM dnsmasq DNS hijack</text><text class="cap" x="266" y="78">nft DNAT backstop · address=/#/gw</text></g>
+        <!-- ramp B: ble/usb -->
+        <g class="pop" style="animation-delay:.3s"><rect class="node node-c soft" x="250" y="206" width="230" height="66" rx="10"/><text class="lbl fill-c" x="266" y="228" style="fill:var(--cyan)">BLE / USB-gadget</text><text class="cap" x="266" y="244">bleprov on-ramp</text><text class="cap" x="266" y="260">serial console · cable recovery</text></g>
+        <!-- OR joiner -->
+        <text class="cap" x="235" y="152" text-anchor="middle">OR</text>
+        <!-- converge to joins hub -->
+        <path class="edge edge-g draw" pathLength="1" style="animation-delay:.5s" d="M480,59 C520,90 520,120 405,142" marker-end="url(#ahog)"/>
+        <path class="edge edge-g draw" pathLength="1" style="animation-delay:.55s" d="M480,239 C520,210 520,178 405,158" marker-end="url(#ahog)"/>
+        <g class="pop" style="animation-delay:.65s"><rect class="node node-g glow-g" x="270" y="122" width="135" height="56" rx="10"/><text class="lblg fill-g" x="337" y="146" text-anchor="middle" style="fill:var(--green);font-size:13px">joins hub</text><text class="cap" x="337" y="164" text-anchor="middle">claim → converge</text></g>
+      </svg>
+      </div>
+      <div class="code r">
+        <div class="cbar"><u class="a"></u><u></u><u></u> pkg/agent/netctl/captive.go <span>DNS hijack</span></div>
+<pre><span class="cm">// resolve EVERY name to the setup gateway, so any</span>
+<span class="cm">// OS connectivity probe (captive.apple.com,</span>
+<span class="cm">// generate_204 hosts, msftconnecttest.com …)</span>
+<span class="cm">// resolves to our setup server. /#/ is dnsmasq's</span>
+<span class="cm">// "match any domain" wildcard.</span>
+<span class="kw">func</span> renderCaptiveDNSConf(gatewayIP <span class="c">string</span>) <span class="c">string</span> {
+  <span class="kw">return</span> <span class="s">"# thingbox captive portal\n"</span> +
+    <span class="s">"address=/#/"</span> + gatewayIP + <span class="s">"\n"</span>
+}</pre>
+        <p class="note" style="margin:0;padding:10px 16px">Gotcha: never <code style="color:var(--fg)">systemctl start</code> in a cloud-init <code style="color:var(--fg)">bootcmd</code> — that stage runs before target deps are up and <b style="color:var(--red)">deadlocks the whole boot</b>.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 11 DEVICE-APP SUPERVISOR (code kept) -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">The device-app model · confined, typed capabilities</div>
+    <h2 class="r">An app installs to a device and runs <em>confined</em> — its own system user, declared capabilities only.</h2>
+    <div class="grid2" style="margin-top:20px">
+      <div class="code r">
+        <div class="cbar"><u class="g"></u><u></u><u></u> examples/occupancy/app.yaml <span>a live device app</span></div>
+<pre><span class="c">name:</span> occupancy
+<span class="c">edge:</span>
+  <span class="c">capabilities:</span>
+    <span class="a">devices:</span> [bluetooth, net-scan] <span class="cm"># BLE + ARP sweep</span>
+    <span class="a">host:</span> [display]              <span class="cm"># claim the panel</span>
+  <span class="c">command:</span> ./occupancy-edge
+<span class="c">hub:</span>
+  <span class="c">type:</span> web
+  <span class="c">command:</span> ./occupancy-hub          <span class="cm"># runs on the hub VM</span></pre>
+        <p class="note" style="margin-top:12px">occupancy — shipped + live: BLE + Wi-Fi ARP sweep counts presence, renders a board on the local panel, fires app-events.</p>
+      </div>
+      <div class="dgm r" style="max-width:520px">
+      <svg viewBox="0 0 520 280" role="img" aria-label="declared capabilities lower to systemd grants">
+        <defs><marker id="ahs" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" fill="none" stroke="var(--cyan)" stroke-width="1.3"/></marker></defs>
+        <text class="cap fill-a" x="120" y="20" text-anchor="middle" style="fill:var(--amber)">declared</text>
+        <text class="cap fill-g" x="400" y="20" text-anchor="middle" style="fill:var(--green)">lowered to systemd</text>
+        <!-- caps -->
+        <g class="pop"><rect class="node node-a" x="20" y="40" width="200" height="40" rx="8"/><text class="lbl fill-a" x="120" y="65" text-anchor="middle" style="fill:var(--amber)">net-scan</text></g>
+        <g class="pop" style="animation-delay:.1s"><rect class="node node-a" x="20" y="96" width="200" height="40" rx="8"/><text class="lbl fill-a" x="120" y="121" text-anchor="middle" style="fill:var(--amber)">display</text></g>
+        <g class="pop" style="animation-delay:.2s"><rect class="node node-r soft-r" x="20" y="152" width="200" height="40" rx="8"/><text class="lbl fill-r" x="120" y="177" text-anchor="middle" style="fill:var(--red)">unknown cap</text></g>
+        <!-- arrows -->
+        <path class="edge edge-c draw" pathLength="1" style="animation-delay:.3s" d="M220,60 H300" marker-end="url(#ahs)"/>
+        <path class="edge edge-c draw" pathLength="1" style="animation-delay:.4s" d="M220,116 H300" marker-end="url(#ahs)"/>
+        <path class="edge edge-r dash draw" pathLength="1" style="animation-delay:.5s" d="M220,172 H300"/>
+        <!-- grants -->
+        <g class="pop" style="animation-delay:.35s"><rect class="node node-g" x="300" y="40" width="200" height="40" rx="8"/><text class="lbl fill-g" x="400" y="59" text-anchor="middle" style="fill:var(--green);font-size:10px">CAP_NET_RAW +</text><text class="cap" x="400" y="73" text-anchor="middle">CAP_NET_ADMIN</text></g>
+        <g class="pop" style="animation-delay:.45s"><rect class="node node-g" x="300" y="96" width="200" height="40" rx="8"/><text class="lbl fill-g" x="400" y="121" text-anchor="middle" style="fill:var(--green)">DeviceAllow=</text></g>
+        <g class="pop" style="animation-delay:.55s"><rect class="node node-r glow-r" x="300" y="152" width="200" height="40" rx="8"/><text class="lbl fill-r" x="400" y="177" text-anchor="middle" style="fill:var(--red)">manifest parse error</text></g>
+        <!-- confinement footer -->
+        <g class="pop" style="animation-delay:.65s"><rect class="node" x="20" y="216" width="480" height="46" rx="9"/><text class="lbl" x="40" y="238">systemd transient unit · own system user</text><text class="cap" x="40" y="254">ProtectSystem=strict · NoNewPrivileges · PrivateTmp · data-dir only writable</text></g>
+      </svg>
+      </div>
+    </div>
+    <p class="note r" style="margin-top:8px">An unknown capability is a parse error — the <b>closed-world rule, at the edge</b>. <span style="color:var(--fg-faint)">docs/PERIPHERALS.md = typed catalog · kiosk-runtime = reference shape.</span></p>
+  </div>
+</section>
+
+<!-- 12 NO-SSH DEBUG + AUTOMATIONS (verbatim quote kept) -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">Operating a fleet you can't SSH into</div>
+    <h2 class="r">Debug without SSH. Automate without a bypass.</h2>
+    <div class="grid2 tight" style="margin-top:22px">
+      <div class="card r">
+        <h3>Shell over NATS</h3>
+        <p><code style="font-family:var(--mono)">pkg/shellexec</code> runs a one-shot command over the <b>existing interactive PTY tunnel</b> — no new wire protocol, hub route, or agent target. The script is <b>doubly base64-encoded</b> so PTY echo can't fool the exit-marker parser, and it deliberately does not <code style="font-family:var(--mono)">exit</code> the shell (a fast command would race PTY teardown and drop buffered output). No inbound port; the device holds the one outbound NATS connection.</p>
+      </div>
+      <div class="card r">
+        <h3>Automations = the platform engine</h3>
+        <p><code style="font-family:var(--mono)">internal/hub/automation_registry.go</code> is thingbox's side of <code style="font-family:var(--mono)">platform/ai/automation</code>. An event-triggered JS rule runs against a <code style="font-family:var(--mono)">coderun.Registry</code> where <i>"each capability delegates to the SAME strict HTTP handler the web console and the curated MCP server use ... so a rule can do exactly what an operator can ... and nothing more."</i> No capability touches NATS or the store directly — <b>the real handler is the only path</b>.</p>
+      </div>
+    </div>
+    <p class="note r">Both are the same discipline the whole factory runs on: reuse the one chokepoint, never carve a second door — even for the operator, even for a rule.</p>
+  </div>
+</section>
+
+<!-- 13 FUTURE R&D -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker a r">Future R&amp;D · where the edge goes next</div>
+    <h2 class="r">Fuller substrate unification, deeper into the hardware.</h2>
+    <div class="cards" style="margin-top:26px">
+      <div class="card rnd r"><h3>① Fuller unification</h3><p>Adopt more platform packages over local forks — the standing directive. Retire thingbox-specific plumbing wherever a platform chokepoint already exists; the exception should shrink to only what the edge truly requires.</p></div>
+      <div class="card rnd r"><h3>② More device-app types</h3><p>Beyond occupancy + kiosk-runtime: a typed catalog of peripheral-app archetypes (sensors, signage, POS/escpos, camera vision) each declaring its capabilities, all confined by the same supervisor.</p></div>
+      <div class="card rnd r"><h3>③ Fleet-wide automations</h3><p>Rules today are authored by direct store writes with no console surface. Give the automation substrate a real authoring plane — event families across the whole fleet, still through the one handler.</p></div>
+      <div class="card rnd r"><h3>④ Edge AI on-device</h3><p><code style="font-family:var(--mono)">pkg/inference</code> already exists. Push curated, gated inference to the Pi — vision on the camera snapshot, presence on the panel, with the same activity-audit sink as the cloud.</p></div>
+      <div class="card rnd r"><h3>⑤ The device digital-twin</h3><p>The SQLite twin is the seed. A full desired/reported twin per device — queryable, diff-able, the reconciler's single source of truth for every plane, not just deploys.</p></div>
+      <div class="card rnd r"><h3>⑥ Zero-touch at scale</h3><p>Flash → boot → provision → converge, with a human only at claim-approval. Pre-baked fleet keys, BLE + USB + captive-portal on-ramps unified behind one onboarding state machine.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 14 CLOSE / RESOURCES -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">Colophon · sources &amp; further reading</div>
+    <h2 class="r" style="margin-bottom:24px">Read the primary sources.</h2>
+    <div class="res r">
+      <div class="ri"><span class="n">01</span><span class="t">apps/thingbox/CLAUDE.md — the archetype exception + gotchas</span><span class="d">apps/thingbox</span></div>
+      <div class="ri"><span class="n">02</span><span class="t">api/subjects.yaml — the AsyncAPI 3.x device plane (29 channels)</span><span class="d">apps/thingbox/api</span></div>
+      <div class="ri"><span class="n">03</span><span class="t">tools/subjectsgen — the generic transform + append-only lock gate</span><span class="d">tools/subjectsgen</span></div>
+      <div class="ri"><span class="n">04</span><span class="t">ADR 0011 — WireGuard data plane · ADR 0012/0014 — the display broker &amp; multi-output</span><span class="d">apps/thingbox/docs/adr</span></div>
+      <div class="ri"><span class="n">05</span><span class="t">NATS &amp; JetStream · AsyncAPI 3.0 — the spec for event-driven APIs</span><span class="d">nats.io · asyncapi.com</span></div>
+      <div class="ri"><span class="n">06</span><span class="t">WireGuard · NetworkManager/dnsmasq/nftables · KMS/DRM + cage + Chromium CDP · USB gadget (composite ECM+ACM)</span><span class="d">upstream</span></div>
+    </div>
+    <p class="lead r" style="margin-top:30px">thingbox is the archetype <strong>exception</strong> to the app shape — and the archetype <strong>proof</strong> of the method. Declare the plane, generate the ports, gate the drift, converge to desired state: the substrate reaches all the way to the edge.<span class="blink"></span></p>
+  </div>
+</section>
+
+<script>
+const slides=[...document.querySelectorAll('.slide')];
+let i=0; const tot=slides.length;
+document.getElementById('tot').textContent=String(tot).padStart(2,'0');
+function show(n){
+  i=Math.max(0,Math.min(tot-1,n));
+  slides.forEach((s,k)=>s.classList.toggle('active',k===i));
+  document.getElementById('cur').textContent=String(i+1).padStart(2,'0');
+  document.getElementById('railfill').style.width=((i+1)/tot*100)+'%';
+  location.hash=i+1;
+}
+function next(){show(i+1)} function prev(){show(i-1)}
+addEventListener('keydown',e=>{
+  if(['ArrowRight','ArrowDown',' ','PageDown'].includes(e.key)){e.preventDefault();next()}
+  else if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key)){e.preventDefault();prev()}
+  else if(e.key==='Home'){show(0)} else if(e.key==='End'){show(tot-1)}
+  else if(e.key==='f'){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}
+});
+addEventListener('click',e=>{ if(e.target.closest('a'))return; e.clientX < innerWidth*0.28 ? prev() : next(); });
+show((parseInt(location.hash.slice(1))||1)-1);
+</script>
+</body>
+</html>

@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>socialbox — the AI Social-Content Studio — Lakeshore</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,900&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#05090d; --ink-2:#0a1017; --ink-3:#111a24; --line:#1c2a37; --line-2:#2b3f52;
+  --fg:#d7e2ea; --fg-dim:#8ea3b4; --fg-faint:#52697c;
+  --green:#4ade80; --green-dim:#1f6f43; --red:#ff5c57; --amber:#f2b134; --cyan:#46d3f0; --violet:#b98cff;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  --sans:"IBM Plex Sans",ui-sans-serif,system-ui,sans-serif;
+  --serif:"Fraunces","Iowan Old Style",Georgia,serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--ink);color:var(--fg);font-family:var(--sans);overflow:hidden;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:
+    radial-gradient(1200px 700px at 78% -10%, rgba(70,211,240,.10), transparent 60%),
+    radial-gradient(900px 600px at 0% 110%, rgba(185,140,255,.08), transparent 55%),
+    linear-gradient(transparent 0 96%, rgba(255,255,255,.02) 96% 100%) 0 0/100% 34px,
+    linear-gradient(90deg,transparent 0 96%, rgba(255,255,255,.02) 96% 100%) 0 0/34px 100%;}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:100;opacity:.035;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");}
+.deckbar{position:fixed;top:0;left:0;right:0;height:34px;z-index:50;display:flex;align-items:center;gap:14px;padding:0 18px;font-family:var(--mono);font-size:11px;letter-spacing:.06em;color:var(--fg-faint);border-bottom:1px solid var(--line);background:rgba(5,9,13,.6);backdrop-filter:blur(6px)}
+.deckbar .dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green)}
+.deckbar b{color:var(--fg-dim);font-weight:500}.deckbar .spacer{flex:1}
+.counter{position:fixed;top:0;right:0;height:34px;display:flex;align-items:center;padding-right:18px;z-index:51;font-family:var(--mono);font-size:11px;color:var(--fg-dim)}
+.counter i{color:var(--green);font-style:normal}
+.rail{position:fixed;bottom:0;left:0;right:0;height:4px;z-index:50;background:var(--line)}
+.rail>span{display:block;height:100%;background:linear-gradient(90deg,var(--cyan),var(--green));box-shadow:0 0 12px rgba(74,222,128,.5);transition:width .5s cubic-bezier(.2,.8,.2,1)}
+.slide{position:fixed;inset:34px 0 4px 0;z-index:10;display:none;padding:5.2vh 7vw;overflow:auto;flex-direction:column;justify-content:center}
+.slide.active{display:flex;animation:fade .5s ease both}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.slide.active .r{opacity:0;transform:translateY(14px);animation:rise .62s cubic-bezier(.2,.8,.2,1) forwards}
+.slide.active .r:nth-child(1){animation-delay:.06s}.slide.active .r:nth-child(2){animation-delay:.14s}
+.slide.active .r:nth-child(3){animation-delay:.22s}.slide.active .r:nth-child(4){animation-delay:.30s}
+.slide.active .r:nth-child(5){animation-delay:.38s}.slide.active .r:nth-child(6){animation-delay:.46s}
+.slide.active .r:nth-child(7){animation-delay:.54s}.slide.active .r:nth-child(8){animation-delay:.62s}
+@keyframes rise{to{opacity:1;transform:none}}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.24em;text-transform:uppercase;color:var(--cyan);margin-bottom:20px;display:flex;align-items:center;gap:10px}
+.kicker::before{content:"";width:26px;height:1px;background:var(--cyan);display:inline-block}
+.kicker.a{color:var(--amber)}.kicker.a::before{background:var(--amber)}
+h1{font-family:var(--serif);font-weight:900;font-size:clamp(38px,6vw,86px);line-height:.98;letter-spacing:-.02em;color:#fff;max-width:20ch}
+h1 em{font-style:italic;color:var(--green);font-weight:400}
+h2{font-family:var(--serif);font-weight:600;font-size:clamp(26px,3.6vw,46px);line-height:1.05;letter-spacing:-.01em;color:#fff;margin-bottom:8px;max-width:24ch}
+h2 em{font-style:italic;color:var(--cyan);font-weight:400}
+.lead{font-size:clamp(16px,1.7vw,22px);line-height:1.5;color:var(--fg-dim);max-width:58ch;margin-top:18px}
+.lead strong{color:var(--fg);font-weight:600}
+p.body{font-size:clamp(14px,1.35vw,17px);line-height:1.6;color:var(--fg-dim);max-width:62ch}
+.blink{display:inline-block;width:.6ch;height:1.05em;background:var(--green);vertical-align:-.16em;margin-left:.15em;animation:bl 1.05s steps(1) infinite;box-shadow:0 0 10px var(--green)}
+@keyframes bl{50%{opacity:0}}
+.code{font-family:var(--mono);font-size:clamp(11px,1.05vw,14px);line-height:1.62;background:linear-gradient(180deg,var(--ink-3),var(--ink-2));border:1px solid var(--line);border-radius:10px;overflow:hidden;box-shadow:0 24px 60px -30px rgba(0,0,0,.9)}
+.code .cbar{display:flex;align-items:center;gap:7px;padding:9px 14px;border-bottom:1px solid var(--line);color:var(--fg-faint);font-size:11px;letter-spacing:.05em}
+.code .cbar u{width:9px;height:9px;border-radius:50%;background:#2b3f52;text-decoration:none}
+.code .cbar u.g{background:var(--green)} .code .cbar u.r{background:var(--red)} .code .cbar u.a{background:var(--amber)}
+.code .cbar span{margin-left:auto;color:var(--fg-faint)}
+.code pre{padding:16px 18px;overflow:auto;white-space:pre;color:var(--fg)}
+.code pre .cm{color:var(--fg-faint);font-style:italic}
+.code pre .kw{color:var(--violet)}
+.code pre .g{color:var(--green)}
+.code pre .r{color:var(--red)}
+.code pre .c{color:var(--cyan)}
+.code pre .a{color:var(--amber)}
+.code pre .s{color:#a5d6a7}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:34px;align-items:center}
+.grid2.tight{gap:26px}
+.wide{max-width:1180px;margin:0 auto;width:100%}
+.chips{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+.chip{font-family:var(--mono);font-size:11px;letter-spacing:.05em;padding:5px 11px;border-radius:100px;border:1px solid var(--line-2);color:var(--fg-dim)}
+.chip.g{color:var(--green);border-color:var(--green-dim);background:rgba(74,222,128,.06)}
+.chip.r{color:var(--red);border-color:#5a2422;background:rgba(255,92,87,.06)}
+.chip.c{color:var(--cyan);border-color:#1d4a57}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px;margin-top:26px}
+.card{background:var(--ink-2);border:1px solid var(--line);border-radius:12px;padding:20px}
+.card h3{font-family:var(--mono);font-size:12px;letter-spacing:.06em;color:var(--cyan);text-transform:uppercase;margin-bottom:10px;display:flex;gap:8px;align-items:baseline}
+.card h3 b{color:var(--fg-faint);font-weight:400}
+.card p{font-size:14px;line-height:1.5;color:var(--fg-dim)}
+.card.rnd h3{color:var(--amber)}
+.quote{font-family:var(--serif);font-style:italic;font-size:clamp(20px,2.6vw,34px);line-height:1.28;color:#fff;max-width:26ch;position:relative}
+.quote::before{content:"\201C";position:absolute;left:-.5em;top:-.35em;color:var(--green);opacity:.5;font-size:2em}
+.src{font-family:var(--mono);font-size:12px;color:var(--fg-faint);margin-top:20px;letter-spacing:.04em}
+.res{display:flex;flex-direction:column;gap:12px;font-family:var(--mono);font-size:13px}
+.res a,.res div.ri{display:flex;gap:14px;align-items:baseline;color:var(--fg-dim);text-decoration:none;padding:9px 0;border-bottom:1px solid var(--line)}
+.res .n{color:var(--cyan);width:2.2em;flex:none}
+.res .t{color:var(--fg)}
+.res .d{color:var(--fg-faint);margin-left:auto;text-align:right}
+.hint{position:fixed;bottom:14px;right:16px;z-index:50;font-family:var(--mono);font-size:10px;color:var(--fg-faint);letter-spacing:.08em;opacity:.5}
+.big{font-family:var(--serif);font-weight:900;font-size:clamp(48px,9vw,130px);line-height:.9;color:#fff;letter-spacing:-.03em}
+.big em{font-style:normal;color:var(--green)}
+.arrow{color:var(--cyan);margin:0 .4em;font-family:var(--mono)}
+.note{font-family:var(--mono);font-size:12px;color:var(--fg-faint);margin-top:14px;letter-spacing:.03em}
+.outputs{display:flex;gap:14px;flex-wrap:wrap;margin-top:20px}
+.op{border:1px solid var(--line);border-radius:10px;padding:14px 18px;background:var(--ink-2);min-width:150px}
+.op b{font-family:var(--serif);font-size:20px;color:#fff;display:block}
+.op span{font-family:var(--mono);font-size:11px;color:var(--green);letter-spacing:.05em}
+.op i{font-style:normal;font-size:13px;color:var(--fg-dim);display:block;margin-top:4px}
+/* ============================================================= */
+/* #dgm — SVG DIAGRAM KIT (pasted from diagram-kit.html)         */
+/* ============================================================= */
+.dgm{width:100%;margin:0 auto}
+.dgm svg{width:100%;height:auto;overflow:visible;display:block}
+.dgm text{font-family:var(--mono);fill:var(--fg)}
+.dgm .lbl{font-family:var(--mono);font-size:11px;fill:var(--fg-dim);letter-spacing:.02em}
+.dgm .lblg{font-family:var(--serif);font-size:15px;fill:#fff}
+.dgm .cap{font-family:var(--mono);font-size:9.5px;fill:var(--fg-faint);letter-spacing:.06em;text-transform:uppercase}
+.dgm .edge{fill:none;stroke:var(--line-2);stroke-width:1.5}
+.dgm .edge-c{stroke:var(--cyan)} .dgm .edge-g{stroke:var(--green)} .dgm .edge-r{stroke:var(--red)} .dgm .edge-a{stroke:var(--amber)}
+.dgm .node{fill:var(--ink-3);stroke:var(--line-2);stroke-width:1.25}
+.dgm .node-c{stroke:var(--cyan)} .dgm .node-g{stroke:var(--green-dim)} .dgm .node-r{stroke:var(--red)} .dgm .node-a{stroke:var(--amber)}
+.dgm .fill-g{fill:var(--green)} .dgm .fill-r{fill:var(--red)} .dgm .fill-c{fill:var(--cyan)} .dgm .fill-a{fill:var(--amber)} .dgm .fill-d{fill:var(--fg-dim)} .dgm .fill-v{fill:var(--violet)}
+.dgm .glow-g{filter:drop-shadow(0 0 6px rgba(74,222,128,.55))}
+.dgm .glow-c{filter:drop-shadow(0 0 6px rgba(70,211,240,.5))}
+.dgm .glow-r{filter:drop-shadow(0 0 6px rgba(255,92,87,.5))}
+.dgm .glow-a{filter:drop-shadow(0 0 6px rgba(242,177,52,.5))}
+.dgm .soft{fill:rgba(70,211,240,.06)} .dgm .soft-g{fill:rgba(74,222,128,.06)} .dgm .soft-r{fill:rgba(255,92,87,.07)} .dgm .soft-a{fill:rgba(242,177,52,.06)} .dgm .soft-v{fill:rgba(185,140,255,.06)}
+.dgm .dash{stroke-dasharray:4 4}
+.dgm .draw{stroke-dasharray:1;stroke-dashoffset:1}
+.slide.active .dgm .draw{animation:dgmDraw 1.05s cubic-bezier(.4,.6,.2,1) forwards}
+@keyframes dgmDraw{to{stroke-dashoffset:0}}
+.dgm .pop{opacity:0}
+.slide.active .dgm .pop{animation:dgmPop .55s cubic-bezier(.2,.8,.2,1) forwards}
+@keyframes dgmPop{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}
+.dgm .pop{transform-box:fill-box;transform-origin:center}
+.slide.active .dgm .flow{animation:dgmFlow 2.4s linear infinite}
+@keyframes dgmFlow{from{offset-distance:0%}to{offset-distance:100%}}
+.slide.active .dgm .pulse{animation:dgmPulse 2.2s ease-in-out infinite}
+@keyframes dgmPulse{0%,100%{opacity:.5}50%{opacity:1}}
+/* ============================================================= */
+</style>
+</head>
+<body>
+<div class="deckbar"><span class="dot"></span><b>lakeshore</b> / presentations / <b>09 · socialbox</b><span class="spacer"></span><span>ADR 0015 · 0017 · 0027 · connectors</span></div>
+<div class="counter"><i id="cur">01</i> / <span id="tot">14</span></div>
+<div class="rail"><span id="railfill"></span></div>
+<div class="hint">← → space · f fullscreen</div>
+
+<!-- 1 COVER -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">The apps · 09 · the connector-heavy adopter</div>
+    <h1 class="r">socialbox: agents <em>propose</em>, humans <em>approve.</em><span class="blink"></span></h1>
+    <p class="lead r">An AI studio that <strong>generates, refines, and publishes</strong> social content across Instagram, LinkedIn, Meta and Google Business Profile. Live at <strong>social.lakeshorelabs.dev</strong>; prod tenants <code style="font-family:var(--mono);color:var(--cyan)">ali-rathore</code> + <code style="font-family:var(--mono);color:var(--cyan)">pizza-4ps</code>. The place where the substrate's approval gate is <em style="color:var(--cyan);font-style:normal">structural</em>, not a policy note.</p>
+    <div class="chips r" style="margin-top:26px">
+      <span class="chip c">11 platform connectors · first consumer</span>
+      <span class="chip g">content substrate · adopter #1</span>
+      <span class="chip">tenant grain = the brand</span>
+    </div>
+  </div>
+</section>
+
+<!-- 2 HERO DIAGRAM — CONTENT LIFECYCLE STATE MACHINE -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">The hero fact · one lifecycle, the approve edge is gated</div>
+    <h2 class="r">A machine that can <em>publish to the public internet</em> must not publish <em>unreviewed.</em></h2>
+    <div class="dgm r" style="max-width:1060px;margin-top:26px">
+    <svg viewBox="0 0 1060 300" role="img" aria-label="content lifecycle state machine">
+      <defs>
+        <marker id="ahL" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--cyan)" stroke-width="1.4"/></marker>
+        <marker id="ahG" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--green)" stroke-width="1.4"/></marker>
+        <marker id="ahR" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--red)" stroke-width="1.4"/></marker>
+      </defs>
+      <!-- edges concept->variant->in_review -->
+      <path class="edge edge-c draw" pathLength="1" d="M162,90 H222" marker-end="url(#ahL)"/>
+      <path class="edge edge-c draw" pathLength="1" style="animation-delay:.15s" d="M382,90 H442" marker-end="url(#ahL)"/>
+      <!-- in_review -> GATE -->
+      <path class="edge edge-c draw" pathLength="1" style="animation-delay:.3s" d="M602,90 H662" marker-end="url(#ahL)"/>
+      <!-- GATE -> approved (green) -->
+      <path class="edge edge-g draw" pathLength="1" style="animation-delay:.55s" d="M822,90 H882" marker-end="url(#ahG)"/>
+      <!-- approved -> published (green, requires prior approval) -->
+      <path class="edge edge-g draw" pathLength="1" style="animation-delay:.7s" d="M962,132 V206 H612" marker-end="url(#ahG)"/>
+      <!-- edit reverts approved/published -> draft(concept) : red -->
+      <path class="edge edge-r dash draw" pathLength="1" style="animation-delay:.8s" d="M472,208 H92 V116" marker-end="url(#ahR)"/>
+      <!-- nodes -->
+      <g class="pop"><rect class="node" x="42" y="66" width="120" height="48" rx="9"/><text class="lbl" x="102" y="88" text-anchor="middle">concept</text><text class="cap" x="102" y="104" text-anchor="middle">channel-agnostic</text></g>
+      <g class="pop" style="animation-delay:.15s"><rect class="node node-c" x="262" y="66" width="120" height="48" rx="9"/><text class="lbl fill-c" x="322" y="88" text-anchor="middle" style="fill:var(--cyan)">variant(s)</text><text class="cap" x="322" y="104" text-anchor="middle">per channel</text></g>
+      <g class="pop" style="animation-delay:.3s"><rect class="node node-a" x="482" y="66" width="120" height="48" rx="9"/><text class="lbl fill-a" x="542" y="88" text-anchor="middle" style="fill:var(--amber)">in_review</text><text class="cap" x="542" y="104" text-anchor="middle">submit</text></g>
+      <!-- THE GATE -->
+      <g class="pop" style="animation-delay:.45s"><rect class="node node-c glow-c" x="662" y="58" width="160" height="64" rx="11"/><text class="lbl fill-c" x="742" y="82" text-anchor="middle" style="fill:var(--cyan)">approve gate</text><text class="cap" x="742" y="102" text-anchor="middle">owner / manager only</text></g>
+      <text class="cap fill-r" x="742" y="140" text-anchor="middle" style="fill:var(--red)">staff DENIED · never x-mcp-exposed</text>
+      <!-- approved -->
+      <g class="pop" style="animation-delay:.6s"><rect class="node node-g glow-g" x="882" y="66" width="140" height="48" rx="9"/><text class="lbl fill-g" x="952" y="88" text-anchor="middle" style="fill:var(--green)">approved</text><text class="cap" x="952" y="104" text-anchor="middle">pins version_id</text></g>
+      <!-- published -->
+      <g class="pop" style="animation-delay:.75s"><rect class="node node-g" x="482" y="184" width="130" height="48" rx="9"/><text class="lbl fill-g" x="547" y="206" text-anchor="middle" style="fill:var(--green)">published</text><text class="cap" x="547" y="222" text-anchor="middle">first receipt</text></g>
+      <!-- revert glyph -->
+      <text class="cap fill-r" x="250" y="200" text-anchor="middle" style="fill:var(--red)">edit ⇒ store-enforced REVERT to draft</text>
+      <!-- agents propose / humans approve annotation -->
+      <g class="pop pulse" style="animation-delay:.9s"><path d="M742,150 V170" stroke="var(--green)" stroke-width="1.4" fill="none" class="dash"/><text class="lblg" x="742" y="192" text-anchor="middle" style="fill:#fff;font-size:13px">agents propose · humans approve</text></g>
+    </svg>
+    </div>
+    <p class="note r">The gap between "author" and "publish" is a schema fact, checked in the database — not a reviewer's memory. Approval <b style="color:var(--green)">pins a version</b>; publish requires that pin.</p>
+  </div>
+</section>
+
+<!-- 3 FIRST PRINCIPLES + x-authz-model -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">First principles · the defect class</div>
+    <h2 class="r">"Get approval first" as a <em>prompt</em> is a cultural control. An agent scales past shame.</h2>
+    <div class="grid2 tight" style="margin-top:26px">
+      <div class="r">
+        <p class="body">A social employee that writes fast but posts a hallucinated claim to a live brand feed is <b style="color:var(--fg)">worse than no employee</b> — the blast radius is external and irreversible. The rule must be a property of the code, not a note a reviewer remembers.</p>
+        <div class="dgm" style="max-width:460px;margin-top:22px">
+        <svg viewBox="0 0 460 150" role="img" aria-label="prompt vs schema">
+          <g class="pop"><rect class="node node-r soft-r" x="10" y="20" width="200" height="50" rx="9"/><text class="lbl fill-r" x="110" y="42" text-anchor="middle" style="fill:var(--red)">prompt: "ask first"</text><text class="cap" x="110" y="58" text-anchor="middle">cultural · bypassable</text></g>
+          <g class="pop" style="animation-delay:.2s"><rect class="node node-g soft-g glow-g" x="10" y="88" width="200" height="50" rx="9"/><text class="lbl fill-g" x="110" y="110" text-anchor="middle" style="fill:var(--green)">policy.gen.go</text><text class="cap" x="110" y="126" text-anchor="middle">schema · checked in DB</text></g>
+          <path class="edge edge-c draw" pathLength="1" style="animation-delay:.4s" d="M230,79 H290" marker-end="url(#ahPA)"/>
+          <defs><marker id="ahPA" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--cyan)" stroke-width="1.4"/></marker></defs>
+          <g class="pop" style="animation-delay:.55s"><rect class="node node-c" x="290" y="54" width="160" height="50" rx="9"/><text class="lbl fill-c" x="370" y="76" text-anchor="middle" style="fill:var(--cyan)">authzgen</text><text class="cap" x="370" y="92" text-anchor="middle">lowers the fact</text></g>
+        </svg>
+        </div>
+      </div>
+      <div class="code r">
+        <div class="cbar"><u class="r"></u><u class="a"></u><u class="g"></u> the structural answer <span>x-authz-model</span></div>
+<pre><span class="cm"># staff can author; ONLY owner/manager publish or approve.</span>
+<span class="cm"># This is not advice — authzgen lowers it to policy.gen.go.</span>
+actions:
+  - name: <span class="a">publish</span>
+    object: brand
+    relations: [<span class="g">owner, manager</span>]     <span class="cm"># staff absent</span>
+  - name: <span class="a">approve</span>
+    object: brand
+    relations: [<span class="g">owner, manager</span>]
+  - name: create_draft
+    relations: [owner, manager, <span class="c">staff</span>]  <span class="cm"># authoring only</span></pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 4 CONNECTOR SEAM DIAGRAM -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">The connector seam · one contract, host-swapped</div>
+    <h2 class="r">Every external platform is <em>one seam</em> — real API or in-process fake, split by host.</h2>
+    <div class="dgm r" style="max-width:1000px;margin-top:26px">
+    <svg viewBox="0 0 1000 300" role="img" aria-label="connector seam">
+      <defs><marker id="ahCS" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--cyan)" stroke-width="1.4"/></marker>
+      <marker id="ahCSg" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--green)" stroke-width="1.4"/></marker>
+      <marker id="ahCSa" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--amber)" stroke-width="1.4"/></marker></defs>
+      <!-- app -> interface -->
+      <path class="edge edge-c draw" pathLength="1" d="M182,140 H262" marker-end="url(#ahCS)"/>
+      <!-- interface -> real (green) -->
+      <path class="edge edge-g draw" pathLength="1" style="animation-delay:.3s" d="M462,110 H640" marker-end="url(#ahCSg)"/>
+      <!-- interface -> fake (amber) -->
+      <path class="edge edge-a draw" pathLength="1" style="animation-delay:.45s" d="M462,190 H640" marker-end="url(#ahCSa)"/>
+      <!-- app -->
+      <g class="pop"><rect class="node" x="42" y="112" width="140" height="56" rx="10"/><text class="lblg" x="112" y="138" text-anchor="middle">socialbox</text><text class="cap" x="112" y="156" text-anchor="middle">the consumer</text></g>
+      <!-- connector interface -->
+      <g class="pop" style="animation-delay:.15s"><rect class="node node-c glow-c" x="262" y="104" width="200" height="72" rx="11"/><text class="lbl fill-c" x="362" y="130" text-anchor="middle" style="fill:var(--cyan)">connector interface</text><text class="cap" x="362" y="148" text-anchor="middle">GENERATED from openapi.yaml</text><text class="cap" x="362" y="163" text-anchor="middle">one spec · fake can't drift</text></g>
+      <!-- BASE_URL switch label -->
+      <text class="cap" x="552" y="96" text-anchor="middle" style="fill:var(--fg-faint)">*_BASE_URL host-swap</text>
+      <!-- real API -->
+      <g class="pop" style="animation-delay:.55s"><rect class="node node-g soft-g" x="640" y="80" width="320" height="60" rx="10"/><text class="lbl fill-g" x="800" y="106" text-anchor="middle" style="fill:var(--green)">real platform API</text><text class="cap" x="800" y="124" text-anchor="middle">graph.facebook.com · LinkedIn · Instagram · GBP</text></g>
+      <!-- fake -->
+      <g class="pop" style="animation-delay:.7s"><rect class="node node-a soft-a" x="640" y="164" width="320" height="60" rx="10"/><text class="lbl fill-a" x="800" y="190" text-anchor="middle" style="fill:var(--amber)">in-process fake</text><text class="cap" x="800" y="208" text-anchor="middle">127.0.0.1:PORT · corpus-agnostic engine</text></g>
+      <!-- extraction note -->
+      <g class="pop" style="animation-delay:.85s"><rect x="262" y="230" width="700" height="46" rx="9" fill="var(--ink-2)" stroke="var(--line)"/><text class="lbl" x="612" y="250" text-anchor="middle" style="font-size:12px">11 connectors lifted to <tspan class="fill-c" style="fill:var(--cyan)">platform/connectors</tspan> — a single consumer, on purpose</text><text class="cap" x="612" y="266" text-anchor="middle">the bar to live here is chokepoint anatomy — NOT a reuse count</text></g>
+    </svg>
+    </div>
+    <p class="note r">The <b style="color:var(--fg)">client</b> calls the real upstream; the <code style="font-family:var(--mono);color:var(--cyan)">&lt;p&gt;fake</code> is generated from the <b>same spec</b>, so it can't drift from the contract. A fake is a corpus-agnostic engine; the app owns the data.</p>
+  </div>
+</section>
+
+<!-- 5 THE CONNECTOR ANATOMY + verbatim -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">The connector architecture · seams, not a god-interface</div>
+    <h2 class="r">Client + <em>spec-first fake</em> beside it — and the café corpus injected app-side.</h2>
+    <div class="grid2" style="margin-top:22px">
+      <div class="code r">
+        <div class="cbar"><u class="g"></u><u></u><u></u> platform/connectors/&lt;p&gt;/ <span>the anatomy</span></div>
+<pre>platform/connectors/<span class="c">meta</span>/
+  openapi.yaml        <span class="cm"># the upstream contract, vendored</span>
+  meta.gen.go         <span class="cm"># GENERATED client + strict-server</span>
+  auth.go webhooks.go <span class="cm"># hand-written upstream helpers</span>
+  <span class="a">metafake</span>/
+    fake.go           <span class="cm"># emulator: corpus-agnostic ENGINE</span>
+    dataset.go        <span class="cm"># the injectable corpus TYPE (no data)</span></pre>
+        <div class="code" style="margin-top:14px">
+          <div class="cbar"><u class="g"></u><u></u><u></u> the host-swap seam <span>fake ↔ real differ by host</span></div>
+<pre><span class="cm">// the moneybox PLAID_BASE_URL host-swap seam:</span>
+META_BASE_URL <span class="arrow">→</span> <span class="g">graph.facebook.com/v25.0</span>   <span class="cm"># prod</span>
+META_BASE_URL <span class="arrow">→</span> <span class="a">127.0.0.1:PORT/v25.0</span>       <span class="cm"># sandbox</span></pre>
+        </div>
+      </div>
+      <div class="r">
+        <p class="body">The reuse rule is a discipline: <b style="color:var(--fg)">a fake is a corpus-agnostic engine; the app owns the data.</b> Zero brand names, ids, or fixtures live in a fake — the café corpus is injected app-side.</p>
+        <div class="quote r" style="font-size:clamp(17px,2vw,24px);margin-top:20px">The bar to live here is that chokepoint anatomy — one contract, one seam — NOT a reuse count.
+          <div class="src">— platform/connectors/CLAUDE.md, verbatim</div>
+        </div>
+        <div style="margin-top:18px;padding:12px 16px;border-left:2px solid var(--cyan);background:rgba(70,211,240,.05)">
+          <p class="body" style="font-size:13px">Verbatim: <i>"socialbox is the first consumer of all of them; its corpus + compile-in policy (-tags sandbox, in-process loopback via …/sandbox/inproc) live app-side."</i></p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 6 SANDBOX BUILD TAG DIAGRAM -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">The demo/prod seam · a build tag, not an env var</div>
+    <h2 class="r">Two build paths from one tree — default is <em>pristine</em>, the café is a tag.</h2>
+    <div class="dgm r" style="max-width:1000px;margin-top:24px">
+    <svg viewBox="0 0 1000 260" role="img" aria-label="sandbox build tag">
+      <defs><marker id="ahBg" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--green)" stroke-width="1.4"/></marker>
+      <marker id="ahBa" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--amber)" stroke-width="1.4"/></marker></defs>
+      <!-- source -->
+      <g class="pop"><rect class="node node-c" x="42" y="98" width="150" height="64" rx="11"/><text class="lblg" x="117" y="126" text-anchor="middle" style="fill:var(--cyan);font-size:14px">one tree</text><text class="cap" x="117" y="144" text-anchor="middle">apps/socialbox</text></g>
+      <!-- default path -->
+      <path class="edge edge-g draw" pathLength="1" d="M192,110 H300" marker-end="url(#ahBg)"/>
+      <text class="cap fill-g" x="246" y="98" text-anchor="middle" style="fill:var(--green)">go build</text>
+      <!-- sandbox path -->
+      <path class="edge edge-a draw" pathLength="1" style="animation-delay:.2s" d="M192,150 H300" marker-end="url(#ahBa)"/>
+      <text class="cap fill-a" x="246" y="176" text-anchor="middle" style="fill:var(--amber)">-tags sandbox</text>
+      <!-- default binary -->
+      <g class="pop" style="animation-delay:.35s"><rect class="node node-g soft-g glow-g" x="300" y="76" width="320" height="66" rx="10"/><text class="lbl fill-g" x="460" y="102" text-anchor="middle" style="fill:var(--green)">pristine binary</text><text class="cap" x="460" y="120" text-anchor="middle">no café · dials real upstreams</text><text class="cap" x="460" y="134" text-anchor="middle">corpus-free invariant</text></g>
+      <!-- sandbox binary -->
+      <g class="pop" style="animation-delay:.5s"><rect class="node node-a soft-a" x="300" y="152" width="320" height="66" rx="10"/><text class="lbl fill-a" x="460" y="178" text-anchor="middle" style="fill:var(--amber)">café demo folded in</text><text class="cap" x="460" y="196" text-anchor="middle">in-memory store · AUTH=fake</text><text class="cap" x="460" y="210" text-anchor="middle">zero external deps</text></g>
+      <!-- the pristine guard fence between them -->
+      <path class="edge edge-r dash draw" pathLength="1" style="animation-delay:.7s" d="M700,80 V214"/>
+      <g class="pop glow-r" style="animation-delay:.85s"><circle cx="700" cy="147" r="16" fill="var(--ink-3)" stroke="var(--red)" stroke-width="1.5"/><path d="M692,139 L708,155 M708,139 L692,155" stroke="var(--red)" stroke-width="2"/></g>
+      <g class="pop" style="animation-delay:.9s"><rect class="node node-r" x="740" y="112" width="230" height="70" rx="10"/><text class="lbl fill-r" x="855" y="138" text-anchor="middle" style="fill:var(--red)">pristine_test.go</text><text class="cap" x="855" y="156" text-anchor="middle">cmd/server imports NO</text><text class="cap" x="855" y="170" text-anchor="middle">sandbox pkg · drift = red</text></g>
+    </svg>
+    </div>
+    <p class="note r">One command — <code style="font-family:var(--mono);color:var(--green)">moon run socialbox:demo</code> — boots the sandbox binary. The pristine invariant is a <b style="color:var(--red)">test</b>: <code style="font-family:var(--mono)">go list -deps cmd/server</code> must include no <code style="font-family:var(--mono)">sandbox/</code> package.</p>
+  </div>
+</section>
+
+<!-- 7 SANDBOX CODE (mount.go verbatim-shape) -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">The compile-in policy · sandbox/fakes/mount.go</div>
+    <h2 class="r">The fake-behind-an-interface pattern, <em>lifted to the whole app.</em></h2>
+    <div class="grid2" style="margin-top:22px">
+      <div class="code r">
+        <div class="cbar"><u class="g"></u><u></u><u></u> sandbox/fakes/mount.go <span>//go:build sandbox</span></div>
+<pre><span class="cm">// compiled ONLY under the `sandbox` build tag — never</span>
+<span class="cm">// into the default cmd/server, which stays corpus-free</span>
+<span class="cm">// and dials real upstreams (the pristine invariant).</span>
+<span class="kw">func</span> New(log *sink.Log) *Fakes {
+  <span class="kw">return</span> &Fakes{
+    Meta:     metafake.New(corpus.MetaDataset(), log),
+    LinkedIn: linkedinfake.New(corpus.LinkedInDataset(), log),
+    <span class="cm">// … 9 more, each over the shared /_dev/sinks log</span>
+  }
+}</pre>
+      </div>
+      <div class="r">
+        <p class="body"><code style="font-family:var(--mono);color:var(--cyan)">sandbox/inproc</code> mounts each fake at its <b>real upstream path</b> on a per-host loopback listener and overrides each <code style="font-family:var(--mono)">*_BASE_URL</code> + OAuth endpoint. The <code style="font-family:var(--mono);color:var(--green)">-tags sandbox</code> server reaches fixtures over <b>real HTTP</b>, differing from prod only by host.</p>
+        <div class="code r" style="margin-top:14px">
+          <div class="cbar"><u class="r"></u><u></u><u></u> sandbox/guard/pristine_test.go <span>drift = red</span></div>
+<pre><span class="cm">// go list -deps cmd/server must include NO sandbox/ pkg</span>
+<span class="r">FATAL</span> cmd/server imports sandbox packages
+      <span class="cm">// (the café corpus could ship in the deployed binary)</span></pre>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 8 THE REFINEMENT STUDIO DIAGRAM -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">The signature UX · the Refinement Studio (merged #274)</div>
+    <h2 class="r">Command dock · lineage DAG · inline casting · <em>in-place refine.</em></h2>
+    <div class="grid2" style="margin-top:20px">
+      <div class="r">
+        <div class="dgm" style="max-width:520px">
+        <svg viewBox="0 0 520 320" role="img" aria-label="refinement studio UX">
+          <defs><marker id="ahS" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" fill="none" stroke="var(--amber)" stroke-width="1.3"/></marker>
+          <marker id="ahSc" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" fill="none" stroke="var(--cyan)" stroke-width="1.3"/></marker></defs>
+          <!-- command dock -->
+          <g class="pop"><rect class="node node-c soft" x="20" y="20" width="480" height="40" rx="9"/><text class="lbl fill-c" x="40" y="45" style="fill:var(--cyan)">▸ command dock</text><text class="cap" x="480" y="45" text-anchor="end">brief · direction · refine</text></g>
+          <!-- lineage DAG -->
+          <text class="cap" x="30" y="92" style="fill:var(--fg-faint)">lineage · version DAG (provenance, not a chat)</text>
+          <!-- brief root -->
+          <g class="pop" style="animation-delay:.15s"><rect class="node node-c" x="30" y="104" width="110" height="42" rx="8"/><text class="lbl fill-c" x="85" y="126" text-anchor="middle" style="fill:var(--cyan)">brief</text><text class="cap" x="85" y="139" text-anchor="middle">root</text></g>
+          <!-- pick direction -->
+          <path class="edge edge-c draw" pathLength="1" style="animation-delay:.3s" d="M140,125 H190" marker-end="url(#ahSc)"/>
+          <g class="pop" style="animation-delay:.35s"><rect class="node node-g" x="190" y="104" width="110" height="42" rx="8"/><text class="lbl fill-g" x="245" y="126" text-anchor="middle" style="fill:var(--green)">pick</text><text class="cap" x="245" y="139" text-anchor="middle">direction</text></g>
+          <!-- refine moodier -->
+          <path class="edge edge-a draw" pathLength="1" style="animation-delay:.5s" d="M300,116 H352" marker-end="url(#ahS)"/>
+          <g class="pop" style="animation-delay:.55s"><rect class="node node-a" x="352" y="94" width="140" height="42" rx="8"/><text class="lbl fill-a" x="422" y="116" text-anchor="middle" style="fill:var(--amber)">refine · moodier</text></g>
+          <!-- refine closer (branches from pick, DAG) -->
+          <path class="edge edge-a draw dash" pathLength="1" style="animation-delay:.65s" d="M300,135 C330,165 340,165 352,170" marker-end="url(#ahS)"/>
+          <g class="pop" style="animation-delay:.7s"><rect class="node node-a" x="352" y="150" width="140" height="42" rx="8"/><text class="lbl fill-a" x="422" y="172" text-anchor="middle" style="fill:var(--amber)">refine · closer</text></g>
+          <!-- inline casting fan -->
+          <text class="cap" x="30" y="228" style="fill:var(--fg-faint)">inline casting · one idea → every channel</text>
+          <g class="pop" style="animation-delay:.8s"><rect class="node" x="30" y="240" width="100" height="40" rx="8"/><text class="lbl" x="80" y="264" text-anchor="middle">IG</text></g>
+          <g class="pop" style="animation-delay:.85s"><rect class="node" x="145" y="240" width="100" height="40" rx="8"/><text class="lbl" x="195" y="264" text-anchor="middle">LinkedIn</text></g>
+          <g class="pop" style="animation-delay:.9s"><rect class="node" x="260" y="240" width="100" height="40" rx="8"/><text class="lbl" x="310" y="264" text-anchor="middle">Meta</text></g>
+          <g class="pop" style="animation-delay:.95s"><rect class="node" x="375" y="240" width="115" height="40" rx="8"/><text class="lbl" x="432" y="264" text-anchor="middle">GBP</text></g>
+        </svg>
+        </div>
+      </div>
+      <div class="code r">
+        <div class="cbar"><u class="g"></u><u></u><u></u> frontend/src/pages/studio.tsx <span>verbatim</span></div>
+<pre><span class="cm">// The refinement trail — provenance, NOT a transcript.</span>
+<span class="cm">// The lineage keeps only the useful residue: the brief</span>
+<span class="cm">// (root), the picked direction, and each refine note,</span>
+<span class="cm">// shown as breadcrumbs so the operator sees how they</span>
+<span class="cm">// got here without scrolling a chat.</span>
+<span class="kw">interface</span> <span class="c">LineageStep</span> {
+  kind: <span class="s">"brief"</span> | <span class="s">"pick"</span> | <span class="s">"refine"</span>
+  label: <span class="c">string</span>
+}</pre>
+        <p class="body" style="margin-top:14px">Each one-tap chip (<i>moodier · brighter · closer · different</i>) appends a note that <b>compounds</b> onto the brief and regenerates the <i>same</i> artifact.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 9 THE VERSIONING / CASTING MODEL (concept_variants) -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">The lineage model · "one idea, cast for every channel"</div>
+    <h2 class="r">A <em>Concept</em> is the channel-agnostic idea; a <em>Variant</em> derives from it, per channel.</h2>
+    <div class="grid2" style="margin-top:22px">
+      <div class="code r">
+        <div class="cbar"><u class="g"></u><u></u><u></u> migrations/000032_concept_variants.sql <span>the slot contract</span></div>
+<pre><span class="cm">-- A concept_variant is ONE concept tailored to ONE</span>
+<span class="cm">-- channel: channel-respecting copy plus an ordered</span>
+<span class="cm">-- media list. EMPTY = text-only (a complete LinkedIn</span>
+<span class="cm">-- text post). A variant is reusable — re-open, re-edit,</span>
+<span class="cm">-- re-adapt, re-publish.</span>
+CREATE TABLE concept_variants (
+  concept_id     <span class="c">TEXT</span> REFERENCES <span class="g">concepts</span>(id),
+  platform       <span class="c">TEXT</span> NOT NULL,
+  copy           <span class="c">TEXT</span> NOT NULL,
+  media_item_ids <span class="c">TEXT[]</span> DEFAULT <span class="s">'{}'</span>,  <span class="a">-- []=text-only</span>
+  status         <span class="c">TEXT</span> DEFAULT <span class="s">'draft'</span>,
+  raw            <span class="c">JSONB</span> DEFAULT <span class="s">'{}'</span>   <span class="cm">-- house rule</span>
+);</pre>
+      </div>
+      <div class="r">
+        <div class="dgm" style="max-width:460px">
+        <svg viewBox="0 0 460 220" role="img" aria-label="concept fans to variants">
+          <defs><marker id="ahCv" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" fill="none" stroke="var(--cyan)" stroke-width="1.3"/></marker></defs>
+          <path class="edge edge-c draw" pathLength="1" d="M120,110 L250,44" marker-end="url(#ahCv)"/>
+          <path class="edge edge-c draw" pathLength="1" style="animation-delay:.1s" d="M120,110 L250,94" marker-end="url(#ahCv)"/>
+          <path class="edge edge-c draw" pathLength="1" style="animation-delay:.2s" d="M120,110 L250,144" marker-end="url(#ahCv)"/>
+          <path class="edge edge-c draw" pathLength="1" style="animation-delay:.3s" d="M120,110 L250,194" marker-end="url(#ahCv)"/>
+          <g class="pop"><circle class="node node-c glow-c" cx="70" cy="110" r="48"/><text class="lblg" x="70" y="106" text-anchor="middle">concept</text><text class="cap" x="70" y="124" text-anchor="middle">agnostic</text></g>
+          <g class="pop" style="animation-delay:.15s"><rect class="node node-g" x="250" y="24" width="200" height="40" rx="8"/><text class="lbl" x="266" y="48" style="fill:var(--fg-dim)">IG · copy + media[]</text></g>
+          <g class="pop" style="animation-delay:.25s"><rect class="node node-a soft-a" x="250" y="74" width="200" height="40" rx="8"/><text class="lbl fill-a" x="266" y="98" style="fill:var(--amber)">LinkedIn · media[]=∅</text></g>
+          <g class="pop" style="animation-delay:.35s"><rect class="node node-g" x="250" y="124" width="200" height="40" rx="8"/><text class="lbl" x="266" y="148" style="fill:var(--fg-dim)">Meta · copy + media[]</text></g>
+          <g class="pop" style="animation-delay:.45s"><rect class="node node-g" x="250" y="174" width="200" height="40" rx="8"/><text class="lbl" x="266" y="198" style="fill:var(--fg-dim)">GBP · copy + media[]</text></g>
+        </svg>
+        </div>
+        <p class="body" style="margin-top:8px">An <b>empty</b> <code style="font-family:var(--mono)">media_item_ids</code> is first-class — a complete <b>LinkedIn text-only</b> post, not a broken image slot. And the house rule holds: the generator's full output lands in <code style="font-family:var(--mono)">raw jsonb</code> <b>beside</b> the normalized columns — append-only.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 10 CONTENT SUBSTRATE / APPROVAL INTEGRITY -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">Content substrate · ADR 0015 · approval integrity is structural</div>
+    <h2 class="r">Approval <em>pins a version</em> — the state machine is store-enforced, not advisory.</h2>
+    <div class="grid2" style="margin-top:20px">
+      <div class="code r">
+        <div class="cbar"><u class="g"></u><u></u><u></u> platform/saas/content · the state machine <span>ADR 0015</span></div>
+<pre>draft      <span class="arrow">→</span> in_review    (submit)
+in_review  <span class="arrow">→</span> <span class="g">approved</span>     (approve — runs ApproveGuard,
+                            pins <span class="a">approved_version_id</span>)
+approved   <span class="arrow">→</span> published    (first delivered receipt)
+<span class="r">approved | published → draft</span>  <span class="cm"># new version =</span>
+                            <span class="cm"># store-enforced REVERT</span></pre>
+        <p class="note" style="margin-top:12px">Editing an approved item reverts it to <code style="font-family:var(--mono)">draft</code> in the same transaction — so approve-then-edit can never publish unreviewed content on the next slot.</p>
+      </div>
+      <div class="r">
+        <div class="dgm" style="max-width:460px">
+        <svg viewBox="0 0 460 150" role="img" aria-label="only pinned version delivers">
+          <defs><marker id="ahP" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" fill="none" stroke="var(--green)" stroke-width="1.3"/></marker></defs>
+          <g class="pop"><rect class="node" x="10" y="30" width="120" height="40" rx="8"/><text class="lbl" x="70" y="54" text-anchor="middle">v1</text></g>
+          <g class="pop" style="animation-delay:.1s"><rect class="node node-g glow-g" x="10" y="86" width="120" height="40" rx="8"/><text class="lbl fill-g" x="70" y="110" text-anchor="middle" style="fill:var(--green)">v2 · pinned</text></g>
+          <path class="edge edge-g draw" pathLength="1" style="animation-delay:.3s" d="M130,106 H260" marker-end="url(#ahP)"/>
+          <path class="edge edge-r dash draw" pathLength="1" style="animation-delay:.3s" d="M130,50 H240"/>
+          <g class="pop glow-r" style="animation-delay:.45s"><circle cx="255" cy="50" r="13" fill="var(--ink-3)" stroke="var(--red)" stroke-width="1.5"/><path d="M248,43 L262,57 M262,43 L248,57" stroke="var(--red)" stroke-width="1.8"/></g>
+          <g class="pop" style="animation-delay:.55s"><rect class="node node-g soft-g" x="260" y="86" width="190" height="40" rx="8"/><text class="lbl fill-g" x="355" y="110" text-anchor="middle" style="fill:var(--green)">Deliver re-verifies pin</text></g>
+        </svg>
+        </div>
+        <div class="quote r" style="font-size:clamp(15px,1.7vw,21px);margin-top:14px">The approve op is never x-mcp-exposed: an agent bearing an approver's token must not self-approve … agents propose, humans approve in the app's surface.
+          <div class="src">— ADR 0015, verbatim</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 11 NO SIDE-DOOR AT THE EDGE (gate-with-blocked-branch) -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">The authoring engine · no side-door at the edge</div>
+    <h2 class="r">A turn gets scoped creds. <em>Publish without human approval is DENIED.</em></h2>
+    <div class="dgm r" style="max-width:1000px;margin-top:22px">
+    <svg viewBox="0 0 1000 260" role="img" aria-label="turn cannot publish gate">
+      <defs><marker id="ahT" markerWidth="9" markerHeight="9" refX="6" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--green)" stroke-width="1.4"/></marker>
+      <marker id="ahTc" markerWidth="9" markerHeight="9" refX="6" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--cyan)" stroke-width="1.4"/></marker></defs>
+      <!-- agent turn -->
+      <g class="pop"><rect class="node" x="30" y="96" width="150" height="60" rx="10"/><text class="lbl" x="105" y="120" text-anchor="middle">authoring turn</text><text class="cap" x="105" y="138" text-anchor="middle">loopback MCP</text></g>
+      <!-- ephemeral cred -->
+      <path class="edge edge-c draw" pathLength="1" d="M180,126 H250" marker-end="url(#ahTc)"/>
+      <g class="pop" style="animation-delay:.15s"><rect class="node node-c soft" x="250" y="90" width="190" height="72" rx="10"/><text class="lbl fill-c" x="345" y="114" text-anchor="middle" style="fill:var(--cyan)">per-turn cred</text><text class="cap" x="345" y="132" text-anchor="middle">{one brand, draft toolset}</text><text class="cap" x="345" y="147" text-anchor="middle">TTL · revocable · reaped</text></g>
+      <!-- guard -->
+      <path class="edge edge-c draw" pathLength="1" style="animation-delay:.3s" d="M440,126 H510" marker-end="url(#ahTc)"/>
+      <g class="pop" style="animation-delay:.4s"><rect class="node node-c glow-c" x="510" y="88" width="170" height="76" rx="11"/><text class="lbl fill-c" x="595" y="114" text-anchor="middle" style="fill:var(--cyan)">toolbelt/guard.go</text><text class="cap" x="595" y="132" text-anchor="middle">Kill→Budget→Guard</text><text class="cap" x="595" y="148" text-anchor="middle">the one gate</text></g>
+      <!-- draft writes allowed (green) -->
+      <path class="edge edge-g draw" pathLength="1" style="animation-delay:.6s" d="M680,108 H840" marker-end="url(#ahT)"/>
+      <g class="pop" style="animation-delay:.7s"><rect class="node node-g soft-g" x="840" y="84" width="140" height="46" rx="9"/><text class="lbl fill-g" x="910" y="112" text-anchor="middle" style="fill:var(--green)">draft write + audit</text></g>
+      <!-- publish DENIED (red blocked branch) -->
+      <path class="edge edge-r dash draw" pathLength="1" style="animation-delay:.6s" d="M595,164 V216 H910 V130"/>
+      <g class="pop glow-r" style="animation-delay:.85s"><circle cx="752" cy="216" r="16" fill="var(--ink-3)" stroke="var(--red)" stroke-width="1.5"/><path d="M744,208 L760,224 M760,208 L744,224" stroke="var(--red)" stroke-width="2"/><text class="cap fill-r" x="752" y="248" text-anchor="middle" style="fill:var(--red)">publish DENIED unconditionally</text></g>
+    </svg>
+    </div>
+    <div class="grid2" style="margin-top:18px;align-items:start">
+      <p class="body r">Publish ops are in <b>no turn toolset, ever</b>. The token can't name one — and even a <i>forged</i> token that somehow does is denied <b style="color:var(--red)">unconditionally</b> at the guard. The brand pin runs inside RLS, so the <b>database</b> fences the turn to one brand, fail-closed.</p>
+      <div class="code r">
+        <div class="cbar"><u class="r"></u><u></u><u></u> internal/toolbelt/guard.go <span>the belt</span></div>
+<pre><span class="cm">// publish/destructive ops are DENIED unconditionally —</span>
+<span class="cm">// even a mis-minted token whose scopes name one.</span>
+<span class="kw">if</span> g.forbidden[toolName] {
+  <span class="kw">return</span> agent.Decision{
+    Action: <span class="r">agent.Deny</span>,
+    Reason: <span class="s">"…excluded from every turn "</span>+
+            <span class="s">"toolset (turns cannot publish)"</span>,
+  }, <span class="kw">nil</span>
+}
+<span class="cm">// forbidden = every destructive op ∪ every name</span>
+<span class="cm">// containing "publish" — a future op is denied first.</span></pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 12 THE QUALITY LOOP -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">The studio quality loop · LLM-as-judge, measured on real outputs</div>
+    <h2 class="r">Quality is measured by <em>Claude agent-judges</em> on real posts — not embedding cosine.</h2>
+    <div class="grid2" style="margin-top:20px">
+      <div class="r">
+        <p class="body">The bet: a model given the quality system as a prompt reliably discriminates <b>shippable</b> from <b>competent-but-hollow</b>, <b>blind</b>. Validated on a 16-post corpus with documented ground-truth failure modes.</p>
+        <div class="outputs" style="margin-top:14px">
+          <div class="op"><span>blind run</span><b>6 / 6</b><i>correct discrimination</i></div>
+          <div class="op"><span>full corpus</span><b>12 / 12</b><i>known-bad rejected</i></div>
+          <div class="op"><span>cost</span><b>~48K</b><i>tokens / review turn</i></div>
+        </div>
+        <p class="note" style="margin-top:14px">On 2 "known-good" posts the grader said REJECT — and human review <b>sided with the grader</b> both times. The system corrected its own corpus.</p>
+      </div>
+      <div class="r">
+        <div class="quote">Per-check independence works … no over-strictness: both known-good posts shipped.
+          <div class="src">— docs/briefs/check-review-eval-2026-07-04.md, verbatim</div>
+        </div>
+        <p class="body" style="margin-top:18px">The judge checks are named and independent — <code style="font-family:var(--mono)">proof · freshness · ending · duplication · number-match</code> — so a REJECT is a specific, actionable diagnosis, not a vibe. The prompt levers saturate around <b>22/25</b>; past that, the gate is the ceiling, not the model.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 13 CROSS-APP CAFÉ STORY (Future-facing fan-out) -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker a r">Future-facing · the cross-app café story</div>
+    <h2 class="r">One approved promo, fanned to Instagram <em>and</em> the counter display.</h2>
+    <div class="dgm r" style="max-width:1000px;margin-top:24px">
+    <svg viewBox="0 0 1000 280" role="img" aria-label="cross-app fan-out">
+      <defs><marker id="ahX" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--green)" stroke-width="1.4"/></marker></defs>
+      <!-- approved promo -->
+      <g class="pop"><rect class="node node-g glow-g" x="40" y="104" width="180" height="72" rx="11"/><text class="lblg" x="130" y="132" text-anchor="middle" style="fill:var(--green)">approved once</text><text class="cap" x="130" y="152" text-anchor="middle">one promo · pinned version</text></g>
+      <!-- audience-bound cred hub -->
+      <path class="edge edge-c draw" pathLength="1" d="M220,140 H300" marker-end="url(#ahX)"/>
+      <g class="pop" style="animation-delay:.2s"><rect class="node node-c" x="300" y="106" width="220" height="68" rx="10"/><text class="lbl fill-c" x="410" y="130" text-anchor="middle" style="fill:var(--cyan)">per-org audience-bound cred</text><text class="cap" x="410" y="148" text-anchor="middle">RFC 8707 · resource-scoped</text><text class="cap" x="410" y="163" text-anchor="middle">no fleet-central content DB</text></g>
+      <!-- fan to instagram -->
+      <path class="edge edge-g draw" pathLength="1" style="animation-delay:.45s" d="M520,120 L720,70" marker-end="url(#ahX)"/>
+      <g class="pop" style="animation-delay:.55s"><rect class="node node-g soft-g" x="720" y="46" width="240" height="52" rx="10"/><text class="lbl fill-g" x="840" y="70" text-anchor="middle" style="fill:var(--green)">Instagram (socialbox)</text><text class="cap" x="840" y="86" text-anchor="middle">the public feed</text></g>
+      <!-- fan to thingbox -->
+      <path class="edge edge-g draw" pathLength="1" style="animation-delay:.6s" d="M520,160 L720,210" marker-end="url(#ahX)"/>
+      <g class="pop" style="animation-delay:.7s"><rect class="node node-g soft-g" x="720" y="184" width="240" height="52" rx="10"/><text class="lbl fill-g" x="840" y="208" text-anchor="middle" style="fill:var(--green)">counter display (thingbox)</text><text class="cap" x="840" y="224" text-anchor="middle">the in-store panel</text></g>
+    </svg>
+    </div>
+    <p class="note r">Approved <b style="color:var(--green)">once</b>, delivered many — each surface reached over a per-org, audience-bound MCP credential (RFC 8707), so no fleet-central content database is ever needed. The seam is the substrate.</p>
+  </div>
+</section>
+
+<!-- 14 FUTURE R&D + CLOSE -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker a r">Future R&amp;D · colophon &amp; further reading</div>
+    <h2 class="r" style="margin-bottom:20px">Open frontiers, and the primary sources.</h2>
+    <div class="cards r">
+      <div class="card rnd"><h3>① Full substrate adoption</h3><p>Fold <code style="font-family:var(--mono)">concept_variants</code> / <code style="font-family:var(--mono)">calendar_slots</code> onto the canonical <code style="font-family:var(--mono)">content_items</code> / <code style="font-family:var(--mono)">content_versions</code> tables — one lifecycle vocabulary across every vertical.</p></div>
+      <div class="card rnd"><h3>② Cross-app publishing</h3><p>The café story end-to-end: one promo, approved once, published to Instagram (socialbox) <b>and</b> the counter display (thingbox) over the per-org audience-bound MCP credential.</p></div>
+      <div class="card rnd"><h3>③ Agent-authored campaigns</h3><p>Event-triggered automation rules that draft a whole campaign — still born-disabled, still gated at the human <code style="font-family:var(--mono)">approved</code> transition.</p></div>
+      <div class="card rnd"><h3>④ Closed measure→refine loop</h3><p>Feed the agent-judge's per-check verdicts back into the drafting turn automatically — the studio refining itself against its own quality gate.</p></div>
+      <div class="card rnd"><h3>⑤ More channels</h3><p>The seam is proven; each new platform is one <code style="font-family:var(--mono)">platform/connectors/&lt;p&gt;/</code> with a spec + a corpus-agnostic fake — TikTok, X, Threads.</p></div>
+      <div class="card rnd"><h3>⑥ Provenance on generated media</h3><p>Every asset carries who/what/which-model produced it — <code style="font-family:var(--mono)">assets.meta</code> already holds the prompt; make model + actor a first-class, queryable claim.</p></div>
+    </div>
+    <div class="res r" style="margin-top:24px">
+      <div class="ri"><span class="n">01</span><span class="t">apps/socialbox/CLAUDE.md · ADR 0015 (content substrate) · ADR 0027 (declared authz) · ADR 0001 (agent access)</span><span class="d">the entry maps</span></div>
+      <div class="ri"><span class="n">02</span><span class="t">platform/connectors/CLAUDE.md · internal/toolbelt · internal/studio · sandbox/{fakes,inproc,guard}</span><span class="d">the real code</span></div>
+      <div class="ri"><span class="n">03</span><span class="t">docs/briefs/check-review-eval-2026-07-04.md · Meta Graph · LinkedIn /rest · GBP · Veo / Gemini · NaCl secretbox</span><span class="d">quality + upstreams</span></div>
+    </div>
+    <p class="lead r" style="margin-top:22px">socialbox is where agents <strong>propose</strong> and humans <strong>approve</strong> — the approval gate is a schema fact, and every publish rides the platform's connector and audit chokepoints. Correct by construction, against the open internet.<span class="blink"></span></p>
+  </div>
+</section>
+
+<script>
+const slides=[...document.querySelectorAll('.slide')];let i=0;const tot=slides.length;
+document.getElementById('tot').textContent=String(tot).padStart(2,'0');
+function show(n){i=Math.max(0,Math.min(tot-1,n));slides.forEach((s,k)=>s.classList.toggle('active',k===i));
+  document.getElementById('cur').textContent=String(i+1).padStart(2,'0');
+  document.getElementById('railfill').style.width=((i+1)/tot*100)+'%';location.hash=i+1;}
+function next(){show(i+1)}function prev(){show(i-1)}
+addEventListener('keydown',e=>{
+  if(['ArrowRight','ArrowDown',' ','PageDown'].includes(e.key)){e.preventDefault();next()}
+  else if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key)){e.preventDefault();prev()}
+  else if(e.key==='Home'){show(0)}else if(e.key==='End'){show(tot-1)}
+  else if(e.key==='f'){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}});
+addEventListener('click',e=>{if(e.target.closest('a'))return;e.clientX<innerWidth*0.28?prev():next()});
+show((parseInt(location.hash.slice(1))||1)-1);
+</script>
+</body>
+</html>

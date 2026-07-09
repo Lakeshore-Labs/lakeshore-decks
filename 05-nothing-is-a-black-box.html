@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nothing Is a Black Box — Lakeshore</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,900&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#05090d; --ink-2:#0a1017; --ink-3:#111a24; --line:#1c2a37; --line-2:#2b3f52;
+  --fg:#d7e2ea; --fg-dim:#8ea3b4; --fg-faint:#52697c;
+  --green:#4ade80; --green-dim:#1f6f43; --red:#ff5c57; --amber:#f2b134; --cyan:#46d3f0; --violet:#b98cff;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  --sans:"IBM Plex Sans",ui-sans-serif,system-ui,sans-serif;
+  --serif:"Fraunces","Iowan Old Style",Georgia,serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:var(--ink); color:var(--fg); font-family:var(--sans);
+  overflow:hidden; -webkit-font-smoothing:antialiased;
+}
+/* atmosphere: grid + radial glow + grain */
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:
+    radial-gradient(1200px 700px at 78% -10%, rgba(70,211,240,.10), transparent 60%),
+    radial-gradient(900px 600px at 0% 110%, rgba(185,140,255,.08), transparent 55%),
+    linear-gradient(transparent 0 96%, rgba(255,255,255,.02) 96% 100%) 0 0/100% 34px,
+    linear-gradient(90deg,transparent 0 96%, rgba(255,255,255,.02) 96% 100%) 0 0/34px 100%;
+}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:100;opacity:.035;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");}
+
+/* deck chrome */
+.deckbar{position:fixed;top:0;left:0;right:0;height:34px;z-index:50;display:flex;align-items:center;
+  gap:14px;padding:0 18px;font-family:var(--mono);font-size:11px;letter-spacing:.06em;
+  color:var(--fg-faint);border-bottom:1px solid var(--line);background:rgba(5,9,13,.6);backdrop-filter:blur(6px)}
+.deckbar .dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green)}
+.deckbar b{color:var(--fg-dim);font-weight:500}
+.deckbar .spacer{flex:1}
+.counter{position:fixed;top:0;right:0;height:34px;display:flex;align-items:center;padding-right:18px;z-index:51;font-family:var(--mono);font-size:11px;color:var(--fg-dim)}
+.counter i{color:var(--green);font-style:normal}
+
+/* rail */
+.rail{position:fixed;bottom:0;left:0;right:0;height:4px;z-index:50;background:var(--line)}
+.rail>span{display:block;height:100%;background:linear-gradient(90deg,var(--cyan),var(--green));
+  box-shadow:0 0 12px rgba(74,222,128,.5);transition:width .5s cubic-bezier(.2,.8,.2,1)}
+
+/* slides */
+.slide{position:fixed;inset:34px 0 4px 0;z-index:10;display:none;
+  padding:5.2vh 7vw;overflow:auto;flex-direction:column;justify-content:center}
+.slide.active{display:flex;animation:fade .5s ease both}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.slide.active .r{opacity:0;transform:translateY(14px);animation:rise .62s cubic-bezier(.2,.8,.2,1) forwards}
+.slide.active .r:nth-child(1){animation-delay:.06s}
+.slide.active .r:nth-child(2){animation-delay:.14s}
+.slide.active .r:nth-child(3){animation-delay:.22s}
+.slide.active .r:nth-child(4){animation-delay:.30s}
+.slide.active .r:nth-child(5){animation-delay:.38s}
+.slide.active .r:nth-child(6){animation-delay:.46s}
+.slide.active .r:nth-child(7){animation-delay:.54s}
+.slide.active .r:nth-child(8){animation-delay:.62s}
+@keyframes rise{to{opacity:1;transform:none}}
+
+/* typography */
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.24em;text-transform:uppercase;
+  color:var(--cyan);margin-bottom:20px;display:flex;align-items:center;gap:10px}
+.kicker::before{content:"";width:26px;height:1px;background:var(--cyan);display:inline-block}
+.kicker.a{color:var(--amber)}.kicker.a::before{background:var(--amber)}
+h1{font-family:var(--serif);font-weight:900;font-size:clamp(38px,6vw,86px);line-height:.98;
+  letter-spacing:-.02em;color:#fff;max-width:20ch}
+h1 em{font-style:italic;color:var(--green);font-weight:400}
+h2{font-family:var(--serif);font-weight:600;font-size:clamp(26px,3.6vw,46px);line-height:1.05;
+  letter-spacing:-.01em;color:#fff;margin-bottom:8px;max-width:24ch}
+h2 em{font-style:italic;color:var(--cyan);font-weight:400}
+.lead{font-size:clamp(16px,1.7vw,22px);line-height:1.5;color:var(--fg-dim);max-width:56ch;margin-top:18px}
+.lead strong{color:var(--fg);font-weight:600}
+p.body{font-size:clamp(14px,1.35vw,17px);line-height:1.6;color:var(--fg-dim);max-width:62ch}
+.blink{display:inline-block;width:.6ch;height:1.05em;background:var(--green);vertical-align:-.16em;
+  margin-left:.15em;animation:bl 1.05s steps(1) infinite;box-shadow:0 0 10px var(--green)}
+@keyframes bl{50%{opacity:0}}
+
+/* code */
+.code{font-family:var(--mono);font-size:clamp(11px,1.05vw,14px);line-height:1.62;
+  background:linear-gradient(180deg,var(--ink-3),var(--ink-2));border:1px solid var(--line);
+  border-radius:10px;overflow:hidden;box-shadow:0 24px 60px -30px rgba(0,0,0,.9)}
+.code .cbar{display:flex;align-items:center;gap:7px;padding:9px 14px;border-bottom:1px solid var(--line);
+  color:var(--fg-faint);font-size:11px;letter-spacing:.05em}
+.code .cbar u{width:9px;height:9px;border-radius:50%;background:#2b3f52;text-decoration:none}
+.code .cbar u.g{background:var(--green)} .code .cbar u.r{background:var(--red)} .code .cbar u.a{background:var(--amber)}
+.code .cbar span{margin-left:auto;color:var(--fg-faint)}
+.code pre{padding:16px 18px;overflow:auto;white-space:pre;color:var(--fg)}
+.code pre .cm{color:var(--fg-faint);font-style:italic}
+.code pre .kw{color:var(--violet)}
+.code pre .g{color:var(--green)}
+.code pre .r{color:var(--red)}
+.code pre .c{color:var(--cyan)}
+.code pre .a{color:var(--amber)}
+.code pre .s{color:#a5d6a7}
+
+/* layout helpers */
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:34px;align-items:center}
+.grid2.tight{gap:26px}
+.wide{max-width:1180px;margin:0 auto;width:100%}
+.chips{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+.chip{font-family:var(--mono);font-size:11px;letter-spacing:.05em;padding:5px 11px;border-radius:100px;
+  border:1px solid var(--line-2);color:var(--fg-dim)}
+.chip.g{color:var(--green);border-color:var(--green-dim);background:rgba(74,222,128,.06)}
+.chip.r{color:var(--red);border-color:#5a2422;background:rgba(255,92,87,.06)}
+.chip.c{color:var(--cyan);border-color:#1d4a57}
+
+/* facets table (cultural → structural) */
+.fac{width:100%;border-collapse:collapse;font-size:clamp(12px,1.12vw,15px)}
+.fac td{padding:9px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+.fac tr td:first-child{font-family:var(--mono);color:var(--cyan);white-space:nowrap;width:34%;font-size:.9em}
+.fac tr td:last-child{color:var(--fg-dim)}
+.fac tr td:last-child b{color:var(--fg);font-weight:600}
+.fac tr:hover td{background:rgba(70,211,240,.04)}
+.fac .cult{color:var(--red)}
+
+/* cards */
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px}
+.card{background:var(--ink-2);border:1px solid var(--line);border-radius:12px;padding:20px}
+.card h3{font-family:var(--mono);font-size:12px;letter-spacing:.06em;color:var(--cyan);
+  text-transform:uppercase;margin-bottom:10px;display:flex;gap:8px;align-items:baseline}
+.card h3 b{color:var(--fg-faint);font-weight:400}
+.card p{font-size:14px;line-height:1.5;color:var(--fg-dim)}
+.card.rnd h3{color:var(--amber)}
+
+/* quote */
+.quote{font-family:var(--serif);font-style:italic;font-size:clamp(20px,2.6vw,34px);line-height:1.28;
+  color:#fff;max-width:26ch;position:relative}
+.quote::before{content:"\201C";position:absolute;left:-.5em;top:-.35em;color:var(--green);opacity:.5;font-size:2em}
+.src{font-family:var(--mono);font-size:12px;color:var(--fg-faint);margin-top:20px;letter-spacing:.04em}
+
+/* resources */
+.res{display:flex;flex-direction:column;gap:12px;font-family:var(--mono);font-size:13px}
+.res a,.res div.ri{display:flex;gap:14px;align-items:baseline;color:var(--fg-dim);text-decoration:none;
+  padding:9px 0;border-bottom:1px solid var(--line)}
+.res .n{color:var(--cyan);width:2.2em;flex:none}
+.res .t{color:var(--fg)}
+.res .d{color:var(--fg-faint);margin-left:auto;text-align:right}
+
+.hint{position:fixed;bottom:14px;right:16px;z-index:50;font-family:var(--mono);font-size:10px;
+  color:var(--fg-faint);letter-spacing:.08em;opacity:.5}
+.note{font-family:var(--mono);font-size:12px;color:var(--fg-faint);margin-top:14px;letter-spacing:.03em}
+ul.ticks{list-style:none;display:flex;flex-direction:column;gap:12px;margin-top:8px}
+ul.ticks li{font-size:clamp(14px,1.4vw,17px);line-height:1.5;color:var(--fg-dim);padding-left:28px;position:relative;max-width:60ch}
+ul.ticks li::before{content:"›";position:absolute;left:6px;color:var(--green);font-family:var(--mono)}
+ul.ticks li b{color:var(--fg);font-weight:600}
+
+/* =============================================================
+   #dgm BLOCK — inline animated SVG diagram kit
+   ============================================================= */
+.dgm{width:100%;margin:0 auto}
+.dgm svg{width:100%;height:auto;overflow:visible;display:block}
+.dgm text{font-family:var(--mono);fill:var(--fg)}
+.dgm .lbl{font-family:var(--mono);font-size:11px;fill:var(--fg-dim);letter-spacing:.02em}
+.dgm .lblg{font-family:var(--serif);font-size:15px;fill:#fff}
+.dgm .cap{font-family:var(--mono);font-size:9.5px;fill:var(--fg-faint);letter-spacing:.06em;text-transform:uppercase}
+.dgm .edge{fill:none;stroke:var(--line-2);stroke-width:1.5}
+.dgm .edge-c{stroke:var(--cyan)} .dgm .edge-g{stroke:var(--green)} .dgm .edge-r{stroke:var(--red)} .dgm .edge-a{stroke:var(--amber)}
+.dgm .node{fill:var(--ink-3);stroke:var(--line-2);stroke-width:1.25}
+.dgm .node-c{stroke:var(--cyan)} .dgm .node-g{stroke:var(--green-dim)} .dgm .node-r{stroke:var(--red)} .dgm .node-a{stroke:var(--amber)}
+.dgm .fill-g{fill:var(--green)} .dgm .fill-r{fill:var(--red)} .dgm .fill-c{fill:var(--cyan)} .dgm .fill-a{fill:var(--amber)} .dgm .fill-d{fill:var(--fg-dim)}
+.dgm .glow-g{filter:drop-shadow(0 0 6px rgba(74,222,128,.55))}
+.dgm .glow-c{filter:drop-shadow(0 0 6px rgba(70,211,240,.5))}
+.dgm .glow-r{filter:drop-shadow(0 0 6px rgba(255,92,87,.5))}
+.dgm .soft{fill:rgba(70,211,240,.06)} .dgm .soft-g{fill:rgba(74,222,128,.06)} .dgm .soft-r{fill:rgba(255,92,87,.07)} .dgm .soft-a{fill:rgba(242,177,52,.06)}
+.dgm .dash{stroke-dasharray:4 4}
+.dgm .draw{stroke-dasharray:1;stroke-dashoffset:1}
+.slide.active .dgm .draw{animation:dgmDraw 1.05s cubic-bezier(.4,.6,.2,1) forwards}
+@keyframes dgmDraw{to{stroke-dashoffset:0}}
+.dgm .pop{opacity:0}
+.slide.active .dgm .pop{animation:dgmPop .55s cubic-bezier(.2,.8,.2,1) forwards}
+@keyframes dgmPop{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}
+.dgm .pop{transform-box:fill-box;transform-origin:center}
+.slide.active .dgm .flow{animation:dgmFlow 2.4s linear infinite}
+@keyframes dgmFlow{from{offset-distance:0%}to{offset-distance:100%}}
+.slide.active .dgm .pulse{animation:dgmPulse 2.2s ease-in-out infinite}
+@keyframes dgmPulse{0%,100%{opacity:.5}50%{opacity:1}}
+/* =============================================================
+   END #dgm BLOCK
+   ============================================================= */
+</style>
+</head>
+<body>
+
+<div class="deckbar">
+  <span class="dot"></span>
+  <b>lakeshore</b> / presentations / <b>nothing is a black box</b>
+  <span class="spacer"></span>
+  <span>ADR&nbsp;0015 · 0006 · 0011 · series 05</span>
+</div>
+<div class="counter"><i id="cur">01</i> / <span id="tot">14</span></div>
+<div class="rail"><span id="railfill"></span></div>
+<div class="hint">← → space · f fullscreen</div>
+
+<!-- 1 COVER — the provenance card (hero) -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">Series 05 · verifiability &amp; structural integrity</div>
+    <div class="grid2" style="margin-top:14px;align-items:center">
+      <div>
+        <h1 class="r">Nothing is a <em>black box</em>.<span class="blink"></span></h1>
+        <p class="lead r">An answer carries its query; a state change carries its pin. The move: make <strong>"trust me"</strong> <span style="color:var(--red)">unrepresentable</span> — a claim without lineage cannot exist in the system.</p>
+      </div>
+      <div class="dgm r" style="max-width:520px">
+        <svg viewBox="0 0 520 230" role="img" aria-label="a provenance card: an answer, its exact SQL, and grounded row count">
+          <g class="pop"><rect class="node node-g glow-g" x="20" y="16" width="480" height="198" rx="12"/></g>
+          <g class="pop" style="animation-delay:.15s"><text class="lblg" x="44" y="56" style="fill:#fff">"Store 14 leads the district."</text></g>
+          <line class="edge draw" pathLength="1" style="animation-delay:.3s" x1="44" y1="74" x2="476" y2="74"/>
+          <g class="pop" style="animation-delay:.45s">
+            <text class="cap" x="44" y="100" style="fill:var(--green)">▸ grounded · 23 rows returned</text>
+            <rect x="44" y="114" width="432" height="82" rx="7" fill="var(--ink-2)" stroke="var(--line)"/>
+            <text class="lbl" x="62" y="140" style="font-size:11px;fill:var(--cyan)">SELECT store_name, weekly_sales, sales_rank</text>
+            <text class="lbl" x="62" y="160" style="font-size:11px;fill:var(--cyan)">FROM v_store_rankings</text>
+            <text class="lbl" x="62" y="180" style="font-size:11px;fill:var(--cyan)">WHERE district = $1 ORDER BY sales_rank;</text>
+          </g>
+        </svg>
+      </div>
+    </div>
+    <div class="chips r" style="margin-top:26px">
+      <span class="chip c">NL→SQL with provenance</span>
+      <span class="chip c">structural approval integrity</span>
+      <span class="chip g">the answer carries its receipt</span>
+    </div>
+  </div>
+</section>
+
+<!-- 2 FIRST PRINCIPLES — "trust me" is unrepresentable (thesis viz) -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">First principles · the defect class</div>
+    <h2 class="r">In an agent world, an <em>unsourced assertion</em> is byte-identical to a hallucination.</h2>
+    <div class="dgm r" style="max-width:1000px;margin-top:28px">
+      <svg viewBox="0 0 1000 250" role="img" aria-label="an unsourced assertion versus an assertion that carries its proof">
+        <defs><marker id="ah2" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--green)" stroke-width="1.4"/></marker></defs>
+        <!-- LEFT: the black box (red) -->
+        <text class="cap" x="240" y="24" text-anchor="middle" style="fill:var(--red)">"trust me" — a black box</text>
+        <g class="pop"><rect class="node node-r soft-r" x="40" y="42" width="400" height="150" rx="11"/></g>
+        <g class="pop" style="animation-delay:.12s"><text class="lblg" x="66" y="86" style="fill:#fff;font-size:14px">"Store 4 did $184,204 last week,</text>
+        <text class="lblg" x="66" y="110" style="fill:#fff;font-size:14px">up 12% — your best in the district."</text></g>
+        <g class="pop" style="animation-delay:.28s">
+          <text class="lbl" x="66" y="150" style="fill:var(--red)">↑ which query? which rows? none shown.</text>
+          <circle cx="80" cy="172" r="11" fill="var(--ink-3)" stroke="var(--red)" stroke-width="1.5" class="glow-r"/>
+          <path d="M74,166 l12,12 M86,166 l-12,12" stroke="var(--red)" stroke-width="2"/>
+          <text class="cap" x="102" y="176" style="fill:var(--red)">a hallucination is unfalsifiable</text>
+        </g>
+        <!-- RIGHT: the receipt (green) -->
+        <text class="cap" x="760" y="24" text-anchor="middle" style="fill:var(--green)">carries its proof — verifiable</text>
+        <g class="pop" style="animation-delay:.5s"><rect class="node node-g soft-g glow-g" x="560" y="42" width="400" height="150" rx="11"/></g>
+        <g class="pop" style="animation-delay:.6s"><text class="lblg" x="586" y="86" style="fill:#fff;font-size:14px">"Store 4 did $184,204 last week."</text></g>
+        <line class="edge draw" pathLength="1" style="animation-delay:.72s" x1="586" y1="102" x2="934" y2="102"/>
+        <g class="pop" style="animation-delay:.82s">
+          <text class="lbl" x="586" y="128" style="fill:var(--cyan)">SELECT sales FROM v_store_week …</text>
+          <path d="M582,152 l7,7 l13,-15" fill="none" stroke="var(--green)" stroke-width="1.8"/>
+          <text class="lbl" x="612" y="156" style="fill:var(--green)">grounded · re-run it yourself</text>
+        </g>
+        <!-- verdict arrow between -->
+        <path class="edge edge-g draw" pathLength="1" style="animation-delay:.95s" d="M460,117 H540" marker-end="url(#ah2)"/>
+      </svg>
+    </div>
+    <p class="note r">The naive fix is <span style="color:var(--red)">cultural</span> — "please cite your sources," a line in a prompt the model is free to ignore token by token. Provenance can't be manners; it must be a <b style="color:var(--fg-dim)">structural property</b> of every answer and every transition.</p>
+  </div>
+</section>
+
+<!-- 3 THE FACET (cultural → structural) — PRESERVED -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">A facet of Correct by Construction · culture → structure</div>
+    <h2 class="r">Each cultural instruction turned into a <em>structural counter</em>.</h2>
+    <table class="fac r" style="margin-top:22px">
+      <tr><td style="color:var(--fg-faint)!important">SURFACE</td><td><span class="cult">the cultural rule</span> &nbsp;→&nbsp; <b>the structural counter</b></td></tr>
+      <tr><td>NL→SQL answers (Oracle)</td><td><span class="cult">"never state an unsourced number"</span> → every <code style="font-family:var(--mono);color:var(--fg)">run_sql</code> emits a <b>provenance card</b>: the query + rows are streamed beside the answer, always</td></tr>
+      <tr><td>The read boundary</td><td><span class="cult">"the model should only read what it's allowed"</span> → it runs as a <b>non-BYPASSRLS, SELECT-only role</b> in a <code style="font-family:var(--mono);color:var(--fg)">READ ONLY</code> tx; the DB is the boundary, not the prompt</td></tr>
+      <tr><td>Content approval</td><td><span class="cult">"don't edit after approval"</span> → a new version past review <b>reverts the item to draft in-tx</b>; approve pins the ONLY deliverable version</td></tr>
+      <tr><td>Cross-tenant reference</td><td><span class="cult">"don't mirror the wrong owner"</span> → a <b>composite-FK mirror</b> makes an owner disagreement <b>unrepresentable</b> in the schema</td></tr>
+      <tr><td>Agent self-approval</td><td><span class="cult">"agents shouldn't approve their own work"</span> → <code style="font-family:var(--mono);color:var(--fg)">approve</code> is <b>never x-mcp-exposed</b>; agents propose, humans dispose</td></tr>
+    </table>
+    <p class="note r">Every row moves one guarantee from discipline into the material. That is the series' single thesis, applied to trust.</p>
+  </div>
+</section>
+
+<!-- 4 IDEA A: ORACLE THESIS -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">Idea A · the cstore Oracle agent</div>
+    <h2 class="r">Ask in English. Get the answer — <em>and the query that produced it.</em></h2>
+    <div class="grid2" style="margin-top:24px">
+      <div class="r">
+        <p class="body">cstore's <strong>Oracle</strong> turns a natural-language question into live SQL over real store data — streaming back not just prose but the <strong>exact query</strong> and <strong>row counts</strong> that grounded it. The payoff: a district manager watching an operator show <i>where a number came from</i>, never opening a database tool.</p>
+        <p class="body" style="margin-top:14px">The rule is enforced <strong>structurally, not by instruction</strong>. The prompt states it; the mechanism guarantees it.</p>
+        <div class="chips" style="margin-top:16px"><span class="chip c">internal/assistant</span><span class="chip c">platform/ai/sqltool</span><span class="chip g">14 read-only views = the whole surface</span></div>
+      </div>
+      <div class="quote r">NEVER state a number you did not get from run_sql.
+        <div class="src">— cstore/internal/assistant/agent.go · Oracle system prompt, verbatim</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 5 NL→SQL DEFENSE IN DEPTH — nested boundaries diagram + quote -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">The mechanism · defense in depth</div>
+    <h2 class="r">Four boundaries. The <em>last one is the database</em> — the rest are hygiene.</h2>
+    <div class="grid2" style="margin-top:20px;align-items:center">
+      <div class="dgm r" style="max-width:560px">
+        <svg viewBox="0 0 560 340" role="img" aria-label="nested boundaries around a query, innermost is the database">
+          <!-- outer: single-SELECT validate -->
+          <g class="pop"><rect class="node" x="14" y="14" width="532" height="312" rx="14"/>
+            <text class="cap" x="34" y="38" style="fill:var(--fg-dim)">1 · single-SELECT validate — clean errors only</text></g>
+          <!-- READ ONLY tx -->
+          <g class="pop" style="animation-delay:.14s"><rect class="node node-a soft-a" x="46" y="52" width="468" height="252" rx="12"/>
+            <text class="cap" x="66" y="76" style="fill:var(--amber)">2 · BEGIN READ ONLY — Postgres refuses writes</text></g>
+          <!-- SET LOCAL ROLE -->
+          <g class="pop" style="animation-delay:.28s"><rect class="node node-c soft" x="80" y="90" width="400" height="188" rx="11"/>
+            <text class="cap" x="100" y="114" style="fill:var(--cyan)">3 · SET LOCAL ROLE cstore_assistant_ro</text>
+            <text class="cap" x="100" y="130" style="fill:var(--fg-faint)">non-BYPASSRLS · SELECT-only · NOLOGIN</text></g>
+          <!-- statement_timeout -->
+          <g class="pop" style="animation-delay:.42s"><rect class="node node-a" x="112" y="144" width="336" height="118" rx="10"/>
+            <text class="cap" x="132" y="168" style="fill:var(--amber)">4 · statement_timeout 5s + row cap</text></g>
+          <!-- THE DATABASE core -->
+          <g class="pop" style="animation-delay:.58s"><rect class="node node-g glow-g soft-g" x="150" y="182" width="260" height="62" rx="10"/>
+            <text class="lblg" x="280" y="210" text-anchor="middle" style="fill:var(--green)">THE DATABASE</text>
+            <text class="cap" x="280" y="230" text-anchor="middle" style="fill:var(--green)">the real security boundary</text></g>
+        </svg>
+      </div>
+      <div class="quote r">The SECURITY BOUNDARY is the database, not the SQL-text checks.
+        <div class="src">— cstore/internal/assistant/runsql.go, verbatim</div>
+        <ul class="ticks r" style="margin-top:20px">
+          <li>A regex on SQL text is defeatable — <code style="font-family:var(--mono)">U&amp;"…"</code> unicode-escape identifiers decode only <i>after</i> the text check. So the design never leans on it.</li>
+          <li>Tenancy is pinned <b>tx-locally</b> while still privileged; then the query drops to the stripped role, so the model never touches the GUCs.</li>
+          <li><code style="font-family:var(--mono)">security_invoker</code> views self-filter under FORCED RLS: an unset value yields <b>zero rows</b>, never all.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 6 CODE: THE GUARDED RUNNER (real snippet #1) -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">The mechanism · Runner.Exec</div>
+    <h2 class="r">The four boundaries, in <em>one function.</em></h2>
+    <div class="grid2" style="margin-top:20px">
+      <div class="code r">
+        <div class="cbar"><u class="g"></u><u></u><u></u> platform/ai/sqltool/runner.go <span>Runner.Exec</span></div>
+<pre><span class="kw">func</span> (r *Runner) Exec(ctx, query, scope) (Result, error) {
+  tx, _ := conn.BeginTx(ctx,
+      pgx.TxOptions{AccessMode: <span class="a">pgx.ReadOnly</span>}) <span class="cm">// (2)</span>
+  tx.Exec(ctx, <span class="s">"set local statement_timeout = "</span>
+                 + r.cfg.TimeoutMS)              <span class="cm">// 5000ms</span>
+  <span class="cm">// app pins tenancy GUCs while still privileged…</span>
+  scope(ctx, tx)                                 <span class="cm">// (3a)</span>
+  <span class="cm">// …then DROP to the stripped role for the query.</span>
+  tx.Exec(ctx, <span class="s">"set local role "</span>
+      + pgx.Identifier{r.cfg.Role}.Sanitize())   <span class="cm">// (3b)</span>
+  wrapped := <span class="s">"select * from (%s) q limit %d"</span> <span class="cm">// (4)</span>
+  <span class="c">// … stream rows, cap at MaxRows+1 …</span>
+}</pre>
+      </div>
+      <div class="r">
+        <ul class="ticks">
+          <li><b>(1) single-SELECT</b> — <code style="font-family:var(--mono)">ValidateReadOnlySQL</code>: one <code style="font-family:var(--mono)">SELECT</code>/<code style="font-family:var(--mono)">WITH</code>, no <code style="font-family:var(--mono)">;</code>, no <code style="font-family:var(--mono)">set_config</code>, no <code style="font-family:var(--mono)">pg_*</code>.</li>
+          <li><b>(3) stripped role</b> — <code style="font-family:var(--mono)">SET LOCAL ROLE cstore_assistant_ro</code>: non-BYPASSRLS, SELECT-only, NOLOGIN.</li>
+          <li>An <code style="font-family:var(--mono)">Exec</code> seam (no text validation) exists <b>so tests can prove</b> read-only is database-enforced, independent of the checks.</li>
+        </ul>
+        <div class="chips" style="margin-top:16px"><span class="chip c">capability security</span><span class="chip c">least privilege</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 7 PROVENANCE STREAM FLOW — pipeline diagram + real snippet #2 -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">The receipt · from tool call to verifiable card</div>
+    <h2 class="r">Every <em>run_sql</em> is intercepted; its query and rows are streamed as proof.</h2>
+    <div class="dgm r" style="max-width:1080px;margin-top:20px">
+      <svg viewBox="0 0 1080 130" role="img" aria-label="provenance pipeline from run_sql to a rendered card">
+        <defs><marker id="ahP" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--cyan)" stroke-width="1.4"/></marker>
+        <marker id="ahPg" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--green)" stroke-width="1.4"/></marker></defs>
+        <path class="edge edge-c draw" pathLength="1" d="M170,60 H196" marker-end="url(#ahP)"/>
+        <path class="edge edge-c draw" pathLength="1" style="animation-delay:.12s" d="M366,60 H392" marker-end="url(#ahP)"/>
+        <path class="edge edge-c draw" pathLength="1" style="animation-delay:.24s" d="M562,60 H588" marker-end="url(#ahP)"/>
+        <path class="edge edge-c draw" pathLength="1" style="animation-delay:.36s" d="M758,60 H784" marker-end="url(#ahP)"/>
+        <path class="edge edge-g draw" pathLength="1" style="animation-delay:.48s" d="M954,60 H980" marker-end="url(#ahPg)"/>
+        <!-- flowing dot along the pipeline -->
+        <circle r="3.5" class="fill-c flow" style="offset-path:path('M40,60 H1060')"/>
+        <g class="pop"><rect class="node node-c" x="40" y="38" width="130" height="44" rx="9"/><text class="lbl" x="105" y="58" text-anchor="middle">run_sql</text><text class="cap" x="105" y="73" text-anchor="middle">curated tool</text></g>
+        <g class="pop" style="animation-delay:.12s"><rect class="node node-c" x="196" y="38" width="170" height="44" rx="9"/><text class="lbl" x="281" y="58" text-anchor="middle">withProvenance</text><text class="cap" x="281" y="73" text-anchor="middle">intercept</text></g>
+        <g class="pop" style="animation-delay:.24s"><rect class="node node-c" x="392" y="38" width="170" height="44" rx="9"/><text class="lbl" x="477" y="58" text-anchor="middle">emit("provenance")</text><text class="cap" x="477" y="73" text-anchor="middle">on SSE</text></g>
+        <g class="pop" style="animation-delay:.36s"><rect class="node node-c" x="588" y="38" width="170" height="44" rx="9"/><text class="lbl" x="673" y="58" text-anchor="middle">TurnProvenance</text><text class="cap" x="673" y="73" text-anchor="middle">persist + republish</text></g>
+        <g class="pop" style="animation-delay:.5s"><rect class="node node-g glow-g" x="784" y="38" width="170" height="44" rx="9"/><text class="lbl fill-g" x="869" y="58" text-anchor="middle" style="fill:var(--green)">verifiable card</text><text class="cap" x="869" y="73" text-anchor="middle">FE renders</text></g>
+        <g class="pop" style="animation-delay:.6s"><rect class="node node-g soft-g" x="980" y="38" width="64" height="44" rx="9"/><path d="M1002,58 l7,7 l13,-15" fill="none" stroke="var(--green)" stroke-width="1.8"/></g>
+      </svg>
+    </div>
+    <div class="grid2" style="margin-top:22px;align-items:center">
+      <div class="code r">
+        <div class="cbar"><u class="g"></u><u></u><u></u> internal/assistant/agent.go <span>withProvenance</span></div>
+<pre><span class="cm">// wraps the curated run_sql tool so a run still</span>
+<span class="cm">// streams the SQL + grounded rows — always-verifiable.</span>
+<span class="kw">func</span> withProvenance(t agent.Tool,
+    emit <span class="kw">func</span>(kind, text <span class="c">string</span>)) agent.Tool {
+  inner := t.Handler
+  t.Handler = <span class="kw">func</span>(ctx, raw) (json.RawMessage, error) {
+    emit(<span class="s">"activity"</span>, <span class="s">"Querying your live store data…"</span>)
+    res, err := inner(ctx, raw)
+    <span class="kw">if</span> err == <span class="kw">nil</span> {
+      <span class="g">emitProvenance</span>(emit, raw, res) <span class="cm">// SQL + rows → SSE</span>
+    }
+    <span class="kw">return</span> res, err
+  }
+  <span class="kw">return</span> t
+}</pre>
+      </div>
+      <div class="r">
+        <p class="body">The wrap fires <code style="font-family:var(--mono);color:var(--cyan)">emit("provenance", Provenance{SQL, RowCount, Truncated, Rows})</code> on every successful query. The chat service catches it, persists it as <code style="font-family:var(--mono)">TurnProvenance</code> beside the turn text, re-publishes, and the front-end renders a <strong>verifiable provenance card</strong>.</p>
+        <p class="note" style="margin-top:14px">The same flow runs offline: the embedded <b style="color:var(--fg-dim)">SSCS sandbox</b> serves captured fixture JSON over the real SSCS routes — the Plaid-sandbox pattern, swap <code style="font-family:var(--mono)">SSCS_BASE_URL</code>. The whole NL→SQL→provenance path is exercisable in CI, deterministically.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 8 IDEA B: CONTENT SUBSTRATE THESIS -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">Idea B · the content substrate · ADR 0015</div>
+    <h2 class="r">The same rule, for <em>state</em>: an approval must pin its own proof.</h2>
+    <div class="grid2" style="margin-top:24px">
+      <div class="r">
+        <p class="body">Two platform packages give every app one content model. <b style="color:var(--fg)">Layer 1 — <code style="font-family:var(--mono)">saas/assets</code></b>: bytes, dedup, renditions, RLS. <b style="color:var(--fg)">Layer 2 — <code style="font-family:var(--mono)">saas/content</code></b>: a pure-Go state machine over items, versions, slots, and publications.</p>
+        <p class="body" style="margin-top:14px">The black box it closes is the <strong>approve-then-swap hole</strong>: a human approves a draft, someone edits it, and the next scheduled slot publishes <i>unreviewed</i> content under the approval's name. Discipline can't close this — the edit looks innocent. ADR 0015 closes it <strong>in the schema</strong>.</p>
+      </div>
+      <div class="quote r">Approval integrity is structural … close the approve-then-swap and cross-tenant-reference holes at the schema layer, not in app discipline.
+        <div class="src">— ADR 0015, verbatim</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 9 CONTENT APPROVAL STATE MACHINE — diagram + real snippet #? (content.Advance is data, keep as annotated) -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">The mechanism · a store-enforced state machine</div>
+    <h2 class="r">Approve <em>pins</em>. Editing past review <em>reverts</em> — in the same transaction.</h2>
+    <div class="grid2" style="margin-top:16px;align-items:center">
+      <div class="dgm r" style="max-width:560px">
+        <svg viewBox="0 0 560 300" role="img" aria-label="approval state machine: draft to in_review to approved, editing reverts to draft">
+          <defs><marker id="ahS" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--green)" stroke-width="1.4"/></marker>
+          <marker id="ahSr" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--red)" stroke-width="1.4"/></marker></defs>
+          <!-- forward edges -->
+          <path class="edge edge-g draw" pathLength="1" d="M150,70 H230" marker-end="url(#ahS)"/>
+          <path class="edge edge-g draw" pathLength="1" style="animation-delay:.2s" d="M350,70 H430" marker-end="url(#ahS)"/>
+          <!-- revert edge: approved back to draft -->
+          <path class="edge edge-r dash draw" pathLength="1" style="animation-delay:.6s" d="M470,96 V210 H90 V96" marker-end="url(#ahSr)"/>
+          <!-- states -->
+          <g class="pop"><rect class="node" x="30" y="46" width="120" height="48" rx="10"/><text class="lbl" x="90" y="75" text-anchor="middle">draft</text></g>
+          <g class="pop" style="animation-delay:.15s"><rect class="node node-c" x="230" y="46" width="120" height="48" rx="10"/><text class="lbl fill-c" x="290" y="70" text-anchor="middle" style="fill:var(--cyan)">in_review</text><text class="cap" x="290" y="84" text-anchor="middle">submit</text></g>
+          <g class="pop" style="animation-delay:.3s"><rect class="node node-g glow-g soft-g" x="430" y="46" width="120" height="48" rx="10"/><text class="lbl fill-g" x="490" y="70" text-anchor="middle" style="fill:var(--green)">approved</text>
+            <!-- lock glyph -->
+            <rect x="474" y="76" width="14" height="10" rx="2" fill="none" stroke="var(--green)" stroke-width="1.3"/><path d="M477,76 v-3 a4,4 0 0,1 8,0 v3" fill="none" stroke="var(--green)" stroke-width="1.3"/>
+            <text class="cap" x="500" y="85" text-anchor="middle" style="fill:var(--green)">pins version</text></g>
+          <!-- revert label -->
+          <g class="pop" style="animation-delay:.75s"><rect x="200" y="192" width="160" height="36" rx="8" fill="var(--ink-3)" stroke="var(--red)" stroke-width="1.1"/>
+            <text class="cap" x="280" y="208" text-anchor="middle" style="fill:var(--red)">new version past in_review</text>
+            <text class="cap" x="280" y="221" text-anchor="middle" style="fill:var(--red)">→ reverts to draft, in-tx</text></g>
+          <!-- x-mcp exclusion -->
+          <g class="pop" style="animation-delay:.9s"><rect class="node node-r soft-r" x="180" y="256" width="200" height="34" rx="8"/>
+            <text class="cap" x="280" y="273" text-anchor="middle" style="fill:var(--red)">approve is NEVER x-mcp</text>
+            <text class="cap" x="280" y="285" text-anchor="middle" style="fill:var(--fg-faint)">agents propose · humans approve</text></g>
+        </svg>
+      </div>
+      <div class="r">
+        <ul class="ticks">
+          <li><b>approve pins</b> <code style="font-family:var(--mono)">approved_version_id</code> in-tx — the ONLY version a deliverer may deliver; a slot carries no version, it delivers the pin at delivery time.</li>
+          <li>Creating a new version past <code style="font-family:var(--mono)">in_review</code> <b>reverts the item to draft in the same tx</b> — "store-enforced, not app-optional."</li>
+          <li><code style="font-family:var(--mono)">Deliver</code> re-verifies <code style="font-family:var(--mono)">status</code> and <code style="font-family:var(--mono)">version_id = approved_version_id</code> server-side before invoking any deliverer.</li>
+          <li>approve is <b>never x-mcp-exposed</b> — an agent bearing an approver's token cannot self-approve.</li>
+        </ul>
+        <div class="chips" style="margin-top:14px"><span class="chip c">platform/saas/content</span><span class="chip c">content.Advance · ADR 0015</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 10 STRUCTURAL DEDUP / integrity — diagram -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">Layer 1 · assets · integrity in the schema</div>
+    <h2 class="r">Structural dedup, and mirrors that <em>cannot disagree.</em></h2>
+    <div class="grid2" style="margin-top:20px;align-items:center">
+      <div class="dgm r" style="max-width:560px">
+        <svg viewBox="0 0 560 300" role="img" aria-label="unique constraint returns existing asset with zero blob IO; composite FK makes cross-owner mirrors unrepresentable">
+          <defs><marker id="ahD" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--green)" stroke-width="1.4"/></marker>
+          <marker id="ahDr" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--red)" stroke-width="1.4"/></marker></defs>
+          <!-- dedup row -->
+          <text class="cap" x="24" y="26">structural dedup</text>
+          <g class="pop"><rect class="node" x="24" y="36" width="150" height="46" rx="9"/><text class="lbl" x="99" y="60" text-anchor="middle">upload bytes</text><text class="cap" x="99" y="74" text-anchor="middle">sha256</text></g>
+          <path class="edge edge-g draw" pathLength="1" d="M174,59 H236" marker-end="url(#ahD)"/>
+          <g class="pop" style="animation-delay:.15s"><rect class="node node-g" x="236" y="36" width="150" height="46" rx="9"/><text class="lbl" x="311" y="55" text-anchor="middle" style="font-size:10px">UNIQUE(owner_id,</text><text class="lbl" x="311" y="68" text-anchor="middle" style="font-size:10px">sha256)</text></g>
+          <path class="edge edge-g draw" pathLength="1" style="animation-delay:.3s" d="M386,59 H448" marker-end="url(#ahD)"/>
+          <g class="pop" style="animation-delay:.45s"><rect class="node node-g glow-g soft-g" x="448" y="36" width="90" height="46" rx="9"/><text class="lbl fill-g" x="493" y="55" text-anchor="middle" style="fill:var(--green);font-size:10px">ON CONFLICT</text><text class="cap" x="493" y="72" text-anchor="middle" style="fill:var(--green)">0 blob I/O</text></g>
+          <!-- composite FK mirror -->
+          <text class="cap" x="24" y="146">composite-FK mirror</text>
+          <g class="pop" style="animation-delay:.5s"><rect class="node node-g" x="60" y="160" width="180" height="52" rx="10"/><text class="lbl" x="150" y="182" text-anchor="middle">asset</text><text class="cap" x="150" y="198" text-anchor="middle">(asset_id, owner_id)</text></g>
+          <g class="pop" style="animation-delay:.62s"><rect class="node" x="320" y="160" width="180" height="52" rx="10"/><text class="lbl" x="410" y="182" text-anchor="middle">rendition</text><text class="cap" x="410" y="198" text-anchor="middle">binds BOTH keys</text></g>
+          <!-- matching composite FK (allowed, green) -->
+          <path class="edge edge-g draw" pathLength="1" style="animation-delay:.78s" d="M240,180 H316" marker-end="url(#ahD)"/>
+          <!-- disagreeing owner (blocked, red) -->
+          <path class="edge edge-r dash draw" pathLength="1" style="animation-delay:.9s" d="M410,212 V258 H150 V212" marker-end="url(#ahDr)"/>
+          <g class="pop" style="animation-delay:1s"><rect class="node node-r soft-r" x="176" y="242" width="208" height="34" rx="8"/>
+            <text class="cap" x="280" y="259" text-anchor="middle" style="fill:var(--red)">cross-owner mirror</text>
+            <text class="cap" x="280" y="271" text-anchor="middle" style="fill:var(--red)">= unrepresentable in schema</text></g>
+        </svg>
+      </div>
+      <div class="r">
+        <ul class="ticks">
+          <li><b>Structural dedup</b> — <code style="font-family:var(--mono)">UNIQUE(owner_id, sha256)</code>; an <code style="font-family:var(--mono)">ON CONFLICT</code> hit returns the existing asset with <b>zero blob I/O</b>. Per-owner only — a cross-owner unique would leak existence.</li>
+          <li><b>Composite-FK mirror</b> — <code style="font-family:var(--mono)">asset_renditions</code> binds <code style="font-family:var(--mono)">(asset_id, owner_id)</code> to its parent. FK checks bypass RLS, so a plain reference proves nothing; the composite form makes a <b style="color:var(--red)">cross-owner mirror unrepresentable</b>.</li>
+          <li><b>Immutable ownership</b> — <code style="font-family:var(--mono)">owner_id</code> never <code style="font-family:var(--mono)">UPDATE</code>s; transfer is a new row + blob copy, so a mirror can't drift from its parent.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 11 NO FLEET-CENTRAL DB / VERTICAL SLICE -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">The architectural discipline</div>
+    <div class="grid2">
+      <div class="r">
+        <h2>No shared content database. <em>Provenance stays local to the slice.</em></h2>
+        <p class="lead">Each layer is adopted per app DB — the <code style="font-family:var(--mono);color:var(--cyan)">ai/activity</code> shape: a platform package + <code style="font-family:var(--mono)">MigrationsFS</code>, applied to the adopting app's database. The café story — one promo, approved once, live on Instagram (socialbox) AND the counter display (thingbox) — crosses apps <b>over MCP</b>, under a per-org audience-bound credential.</p>
+        <ul class="ticks" style="margin-top:14px">
+          <li>Cross-app delivery presents a <b>destination-app machine credential</b>, RFC 8707 audience-bound — org A can't address org B's surfaces.</li>
+          <li>The human gate is the upstream <code style="font-family:var(--mono)">approved</code> transition; both sides stay <b>audited (ADR 0006)</b>.</li>
+        </ul>
+        <p class="note">Status — Proposed 2026-07-05; #1063 = layer 1 (thingbox first adopter); socialbox = adopter #1 of the full contract.</p>
+      </div>
+      <div class="quote r">there is deliberately no fleet-central content database.
+        <div class="src">— ADR 0015, verbatim</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 12 THE UNIFYING THESIS — "trust me" is unrepresentable, mapped -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">The thesis · both ideas, one rule</div>
+    <h2 class="r">Every "trust me" meets a <em>structural counter</em> that carries the proof.</h2>
+    <div class="dgm r" style="max-width:1060px;margin-top:22px">
+      <svg viewBox="0 0 1060 300" role="img" aria-label="five trust-me claims each replaced by a proof the system carries">
+        <defs><marker id="ahT" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--green)" stroke-width="1.4"/></marker></defs>
+        <text class="cap" x="230" y="20" text-anchor="middle" style="fill:var(--red)">the "trust me" usually asked for</text>
+        <text class="cap" x="820" y="20" text-anchor="middle" style="fill:var(--green)">the proof the system carries instead</text>
+        <!-- rows -->
+        <g class="pop"><rect class="node node-r soft-r" x="20" y="34" width="420" height="40" rx="8"/><text class="lbl" x="40" y="59" style="fill:var(--fg)">"this number is right"</text></g>
+        <path class="edge edge-g draw" pathLength="1" d="M440,54 H600" marker-end="url(#ahT)"/>
+        <g class="pop" style="animation-delay:.1s"><rect class="node node-g soft-g" x="600" y="34" width="440" height="40" rx="8"/><text class="lbl fill-g" x="620" y="59" style="fill:var(--green)">SQL + row count streams beside it — re-run it</text></g>
+
+        <g class="pop" style="animation-delay:.15s"><rect class="node node-r soft-r" x="20" y="86" width="420" height="40" rx="8"/><text class="lbl" x="40" y="111" style="fill:var(--fg)">"the model only read what it should"</text></g>
+        <path class="edge edge-g draw" pathLength="1" style="animation-delay:.15s" d="M440,106 H600" marker-end="url(#ahT)"/>
+        <g class="pop" style="animation-delay:.25s"><rect class="node node-g soft-g" x="600" y="86" width="440" height="40" rx="8"/><text class="lbl fill-g" x="620" y="111" style="fill:var(--green)">stripped RO role + RLS — the DB is the boundary</text></g>
+
+        <g class="pop" style="animation-delay:.3s"><rect class="node node-r soft-r" x="20" y="138" width="420" height="40" rx="8"/><text class="lbl" x="40" y="163" style="fill:var(--fg)">"this content was approved"</text></g>
+        <path class="edge edge-g draw" pathLength="1" style="animation-delay:.3s" d="M440,158 H600" marker-end="url(#ahT)"/>
+        <g class="pop" style="animation-delay:.4s"><rect class="node node-g soft-g" x="600" y="138" width="440" height="40" rx="8"/><text class="lbl fill-g" x="620" y="163" style="fill:var(--green)">a pinned version id — editing reverts to draft in-tx</text></g>
+
+        <g class="pop" style="animation-delay:.45s"><rect class="node node-r soft-r" x="20" y="190" width="420" height="40" rx="8"/><text class="lbl" x="40" y="215" style="fill:var(--fg)">"the mirror points at the right owner"</text></g>
+        <path class="edge edge-g draw" pathLength="1" style="animation-delay:.45s" d="M440,210 H600" marker-end="url(#ahT)"/>
+        <g class="pop" style="animation-delay:.55s"><rect class="node node-g soft-g" x="600" y="190" width="440" height="40" rx="8"/><text class="lbl fill-g" x="620" y="215" style="fill:var(--green)">a composite FK — a disagreement is unrepresentable</text></g>
+
+        <g class="pop" style="animation-delay:.6s"><rect class="node node-r soft-r" x="20" y="242" width="420" height="40" rx="8"/><text class="lbl" x="40" y="267" style="fill:var(--fg)">"the agent won't approve its own work"</text></g>
+        <path class="edge edge-g draw" pathLength="1" style="animation-delay:.6s" d="M440,262 H600" marker-end="url(#ahT)"/>
+        <g class="pop" style="animation-delay:.7s"><rect class="node node-g soft-g" x="600" y="242" width="440" height="40" rx="8"/><text class="lbl fill-g" x="620" y="267" style="fill:var(--green)">approve isn't in the MCP surface — it structurally can't</text></g>
+      </svg>
+    </div>
+    <p class="lead r" style="margin-top:22px">An answer carries its query; a state change carries its pin. In both, <strong>"trust me" is not a representable state</strong> — the receipt is mandatory, not polite.</p>
+  </div>
+</section>
+
+<!-- 13 FUTURE R&D -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker a r">Future R&amp;D · where provenance goes next</div>
+    <h2 class="r">Open frontiers on verifiability &amp; lineage.</h2>
+    <div class="cards" style="margin-top:26px">
+      <div class="card rnd r"><h3>① Provenance for non-SQL answers</h3><p>An LLM claim → <i>source-span attribution</i> over the documents it cited — the run_sql discipline generalized to unstructured evidence.</p></div>
+      <div class="card rnd r"><h3>② Signed provenance receipts</h3><p>A card a user can <i>independently re-run</i> — the query, the scope, and a signature, replayable outside the app against the same views.</p></div>
+      <div class="card rnd r"><h3>③ End-to-end lineage</h3><p>Provenance across an <i>automation chain</i>: which trigger, which agent, which query, which side effect — one traceable thread, not per-hop.</p></div>
+      <div class="card rnd r"><h3>④ Approval provenance</h3><p>Content substrate lineage: <i>who / what / which agent</i> proposed and approved each version, pinned beside <code style="font-family:var(--mono)">approved_version_id</code>.</p></div>
+      <div class="card rnd r"><h3>⑤ Row-count fuzzing</h3><p>Differential privacy or count-fuzzing for <i>sensitive provenance</i> — a verifiable card that still won't leak a small cohort's exact size.</p></div>
+      <div class="card rnd r"><h3>⑥ A "show your work" contract</h3><p>Every agent tool must satisfy a provenance interface — like <code style="font-family:var(--mono)">x-authz</code>, a declared plane; an answer with no lineage is a <b style="color:var(--amber)">census red</b>.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 14 CLOSE / RESOURCES -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">Colophon · sources &amp; further reading</div>
+    <h2 class="r" style="margin-bottom:24px">Read the primary sources.</h2>
+    <div class="res r">
+      <div class="ri"><span class="n">01</span><span class="t">ADR 0015 — Content substrate (assets + content lifecycle, approval integrity)</span><span class="d">docs/adr/0015</span></div>
+      <div class="ri"><span class="n">02</span><span class="t">Oracle agent + provenance</span><span class="d">apps/cstore/internal/assistant/{agent,runsql}.go</span></div>
+      <div class="ri"><span class="n">03</span><span class="t">The guarded NL→SQL runner</span><span class="d">platform/ai/sqltool/runner.go</span></div>
+      <div class="ri"><span class="n">04</span><span class="t">TurnProvenance + the SSE trust surface</span><span class="d">apps/cstore/internal/chat/service.go</span></div>
+      <div class="ri"><span class="n">05</span><span class="t">ADR 0006 — Unified activity recording · ADR 0011 — per-op policy</span><span class="d">docs/adr/0006 · 0011</span></div>
+      <div class="ri"><span class="n">06</span><span class="t">Postgres RLS + security_invoker views · RFC 8707 resource indicators</span><span class="d">postgresql.org · rfc-editor.org</span></div>
+      <div class="ri"><span class="n">07</span><span class="t">The Plaid-sandbox fake pattern (moneybox internal/fakeplaid)</span><span class="d">fake-behind-an-interface</span></div>
+    </div>
+    <p class="lead r" style="margin-top:30px">An answer carries its query; a state change carries its pin. The system makes <strong>"trust me" unrepresentable</strong> — nothing is a black box.<span class="blink"></span></p>
+  </div>
+</section>
+
+<script>
+const slides=[...document.querySelectorAll('.slide')];
+let i=0; const tot=slides.length;
+document.getElementById('tot').textContent=String(tot).padStart(2,'0');
+function show(n){
+  i=Math.max(0,Math.min(tot-1,n));
+  slides.forEach((s,k)=>s.classList.toggle('active',k===i));
+  document.getElementById('cur').textContent=String(i+1).padStart(2,'0');
+  document.getElementById('railfill').style.width=((i+1)/tot*100)+'%';
+  location.hash=i+1;
+}
+function next(){show(i+1)} function prev(){show(i-1)}
+addEventListener('keydown',e=>{
+  if(['ArrowRight','ArrowDown',' ','PageDown'].includes(e.key)){e.preventDefault();next()}
+  else if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key)){e.preventDefault();prev()}
+  else if(e.key==='Home'){show(0)} else if(e.key==='End'){show(tot-1)}
+  else if(e.key==='f'){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}
+});
+addEventListener('click',e=>{ if(e.target.closest('a'))return; e.clientX < innerWidth*0.28 ? prev() : next(); });
+show((parseInt(location.hash.slice(1))||1)-1);
+</script>
+</body>
+</html>

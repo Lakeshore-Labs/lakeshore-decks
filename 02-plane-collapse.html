@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plane Collapse — Lakeshore</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,900&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#05090d; --ink-2:#0a1017; --ink-3:#111a24; --line:#1c2a37; --line-2:#2b3f52;
+  --fg:#d7e2ea; --fg-dim:#8ea3b4; --fg-faint:#52697c;
+  --green:#4ade80; --green-dim:#1f6f43; --red:#ff5c57; --amber:#f2b134; --cyan:#46d3f0; --violet:#b98cff;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  --sans:"IBM Plex Sans",ui-sans-serif,system-ui,sans-serif;
+  --serif:"Fraunces","Iowan Old Style",Georgia,serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:var(--ink); color:var(--fg); font-family:var(--sans);
+  overflow:hidden; -webkit-font-smoothing:antialiased;
+}
+/* atmosphere: grid + radial glow + grain */
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:
+    radial-gradient(1200px 700px at 78% -10%, rgba(70,211,240,.10), transparent 60%),
+    radial-gradient(900px 600px at 0% 110%, rgba(185,140,255,.08), transparent 55%),
+    linear-gradient(transparent 0 96%, rgba(255,255,255,.02) 96% 100%) 0 0/100% 34px,
+    linear-gradient(90deg,transparent 0 96%, rgba(255,255,255,.02) 96% 100%) 0 0/34px 100%;
+}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:100;opacity:.035;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");}
+
+/* deck chrome */
+.deckbar{position:fixed;top:0;left:0;right:0;height:34px;z-index:50;display:flex;align-items:center;
+  gap:14px;padding:0 18px;font-family:var(--mono);font-size:11px;letter-spacing:.06em;
+  color:var(--fg-faint);border-bottom:1px solid var(--line);background:rgba(5,9,13,.6);backdrop-filter:blur(6px)}
+.deckbar .dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green)}
+.deckbar b{color:var(--fg-dim);font-weight:500}
+.deckbar .spacer{flex:1}
+.counter{position:fixed;top:0;right:0;height:34px;display:flex;align-items:center;padding-right:18px;z-index:51;font-family:var(--mono);font-size:11px;color:var(--fg-dim)}
+.counter i{color:var(--green);font-style:normal}
+
+/* rail */
+.rail{position:fixed;bottom:0;left:0;right:0;height:4px;z-index:50;background:var(--line)}
+.rail>span{display:block;height:100%;background:linear-gradient(90deg,var(--cyan),var(--green));
+  box-shadow:0 0 12px rgba(74,222,128,.5);transition:width .5s cubic-bezier(.2,.8,.2,1)}
+
+/* slides */
+.slide{position:fixed;inset:34px 0 4px 0;z-index:10;display:none;
+  padding:5.2vh 7vw;overflow:auto;flex-direction:column;justify-content:center}
+.slide.active{display:flex;animation:fade .5s ease both}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.slide.active .r{opacity:0;transform:translateY(14px);animation:rise .62s cubic-bezier(.2,.8,.2,1) forwards}
+.slide.active .r:nth-child(1){animation-delay:.06s}
+.slide.active .r:nth-child(2){animation-delay:.14s}
+.slide.active .r:nth-child(3){animation-delay:.22s}
+.slide.active .r:nth-child(4){animation-delay:.30s}
+.slide.active .r:nth-child(5){animation-delay:.38s}
+.slide.active .r:nth-child(6){animation-delay:.46s}
+.slide.active .r:nth-child(7){animation-delay:.54s}
+.slide.active .r:nth-child(8){animation-delay:.62s}
+@keyframes rise{to{opacity:1;transform:none}}
+
+/* typography */
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.24em;text-transform:uppercase;
+  color:var(--cyan);margin-bottom:20px;display:flex;align-items:center;gap:10px}
+.kicker::before{content:"";width:26px;height:1px;background:var(--cyan);display:inline-block}
+.kicker.a{color:var(--amber)}.kicker.a::before{background:var(--amber)}
+h1{font-family:var(--serif);font-weight:900;font-size:clamp(38px,6vw,86px);line-height:.98;
+  letter-spacing:-.02em;color:#fff;max-width:20ch}
+h1 em{font-style:italic;color:var(--green);font-weight:400}
+h2{font-family:var(--serif);font-weight:600;font-size:clamp(26px,3.6vw,46px);line-height:1.05;
+  letter-spacing:-.01em;color:#fff;margin-bottom:8px;max-width:24ch}
+h2 em{font-style:italic;color:var(--cyan);font-weight:400}
+.lead{font-size:clamp(16px,1.7vw,22px);line-height:1.5;color:var(--fg-dim);max-width:56ch;margin-top:18px}
+.lead strong{color:var(--fg);font-weight:600}
+p.body{font-size:clamp(14px,1.35vw,17px);line-height:1.6;color:var(--fg-dim);max-width:62ch}
+.blink{display:inline-block;width:.6ch;height:1.05em;background:var(--green);vertical-align:-.16em;
+  margin-left:.15em;animation:bl 1.05s steps(1) infinite;box-shadow:0 0 10px var(--green)}
+@keyframes bl{50%{opacity:0}}
+
+/* code */
+.code{font-family:var(--mono);font-size:clamp(11px,1.05vw,14px);line-height:1.62;
+  background:linear-gradient(180deg,var(--ink-3),var(--ink-2));border:1px solid var(--line);
+  border-radius:10px;overflow:hidden;box-shadow:0 24px 60px -30px rgba(0,0,0,.9)}
+.code .cbar{display:flex;align-items:center;gap:7px;padding:9px 14px;border-bottom:1px solid var(--line);
+  color:var(--fg-faint);font-size:11px;letter-spacing:.05em}
+.code .cbar u{width:9px;height:9px;border-radius:50%;background:#2b3f52;text-decoration:none}
+.code .cbar u.g{background:var(--green)} .code .cbar u.r{background:var(--red)} .code .cbar u.a{background:var(--amber)}
+.code .cbar span{margin-left:auto;color:var(--fg-faint)}
+.code pre{padding:16px 18px;overflow:auto;white-space:pre;color:var(--fg)}
+.code pre .cm{color:var(--fg-faint);font-style:italic}
+.code pre .kw{color:var(--violet)}
+.code pre .g{color:var(--green)}
+.code pre .r{color:var(--red)}
+.code pre .c{color:var(--cyan)}
+.code pre .a{color:var(--amber)}
+.code pre .s{color:#a5d6a7}
+
+/* layout helpers */
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:34px;align-items:center}
+.grid2.tight{gap:26px}
+.wide{max-width:1180px;margin:0 auto;width:100%}
+.chips{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+.chip{font-family:var(--mono);font-size:11px;letter-spacing:.05em;padding:5px 11px;border-radius:100px;
+  border:1px solid var(--line-2);color:var(--fg-dim)}
+.chip.g{color:var(--green);border-color:var(--green-dim);background:rgba(74,222,128,.06)}
+.chip.r{color:var(--red);border-color:#5a2422;background:rgba(255,92,87,.06)}
+.chip.c{color:var(--cyan);border-color:#1d4a57}
+
+/* facets table (the facet frame) */
+.fac{width:100%;border-collapse:collapse;font-size:clamp(11px,1.05vw,14px)}
+.fac td,.fac th{padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top;text-align:left}
+.fac th{font-family:var(--mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--fg-faint);font-weight:400}
+.fac tr td:first-child{font-family:var(--mono);color:var(--cyan);white-space:nowrap;font-size:.92em}
+.fac tr td{color:var(--fg-dim)}
+.fac tr td code{font-family:var(--mono);color:var(--fg);background:var(--ink-3);padding:1px 5px;border-radius:4px;font-size:.86em}
+.fac tr td b.g{color:var(--green);font-weight:600}
+.fac tr:hover td{background:rgba(70,211,240,.04)}
+
+/* cards */
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px}
+.card{background:var(--ink-2);border:1px solid var(--line);border-radius:12px;padding:20px}
+.card h3{font-family:var(--mono);font-size:12px;letter-spacing:.06em;color:var(--cyan);
+  text-transform:uppercase;margin-bottom:10px;display:flex;gap:8px;align-items:baseline}
+.card h3 b{color:var(--fg-faint);font-weight:400}
+.card p{font-size:14px;line-height:1.5;color:var(--fg-dim)}
+.card code{font-family:var(--mono);color:var(--fg)}
+.card.rnd h3{color:var(--amber)}
+
+/* quote */
+.quote{font-family:var(--serif);font-style:italic;font-size:clamp(20px,2.6vw,34px);line-height:1.28;
+  color:#fff;max-width:26ch;position:relative}
+.quote::before{content:"\201C";position:absolute;left:-.5em;top:-.35em;color:var(--green);opacity:.5;font-size:2em}
+.src{font-family:var(--mono);font-size:12px;color:var(--fg-faint);margin-top:20px;letter-spacing:.04em}
+
+/* resources */
+.res{display:flex;flex-direction:column;gap:12px;font-family:var(--mono);font-size:13px}
+.res a,.res div.ri{display:flex;gap:14px;align-items:baseline;color:var(--fg-dim);text-decoration:none;
+  padding:9px 0;border-bottom:1px solid var(--line)}
+.res .n{color:var(--cyan);width:2.2em;flex:none}
+.res .t{color:var(--fg)}
+.res .d{color:var(--fg-faint);margin-left:auto;text-align:right}
+
+.hint{position:fixed;bottom:14px;right:16px;z-index:50;font-family:var(--mono);font-size:10px;
+  color:var(--fg-faint);letter-spacing:.08em;opacity:.5}
+.note{font-family:var(--mono);font-size:12px;color:var(--fg-faint);margin-top:14px;letter-spacing:.03em}
+ul.ticks{list-style:none;display:flex;flex-direction:column;gap:12px;margin-top:8px}
+ul.ticks li{font-size:clamp(14px,1.4vw,17px);line-height:1.5;color:var(--fg-dim);padding-left:28px;position:relative;max-width:60ch}
+ul.ticks li::before{content:"›";position:absolute;left:6px;color:var(--green);font-family:var(--mono)}
+ul.ticks li b{color:var(--fg);font-weight:600}
+
+/* ============================================================= */
+/* #dgm — SVG DIAGRAM KIT (from diagram-kit.html)                */
+/* ============================================================= */
+.dgm{width:100%;margin:0 auto}
+.dgm svg{width:100%;height:auto;overflow:visible;display:block}
+.dgm text{font-family:var(--mono);fill:var(--fg)}
+.dgm .lbl{font-family:var(--mono);font-size:11px;fill:var(--fg-dim);letter-spacing:.02em}
+.dgm .lblg{font-family:var(--serif);font-size:15px;fill:#fff}
+.dgm .cap{font-family:var(--mono);font-size:9.5px;fill:var(--fg-faint);letter-spacing:.06em;text-transform:uppercase}
+.dgm .edge{fill:none;stroke:var(--line-2);stroke-width:1.5}
+.dgm .edge-c{stroke:var(--cyan)} .dgm .edge-g{stroke:var(--green)} .dgm .edge-r{stroke:var(--red)} .dgm .edge-a{stroke:var(--amber)}
+.dgm .node{fill:var(--ink-3);stroke:var(--line-2);stroke-width:1.25}
+.dgm .node-c{stroke:var(--cyan)} .dgm .node-g{stroke:var(--green-dim)} .dgm .node-r{stroke:var(--red)} .dgm .node-a{stroke:var(--amber)}
+.dgm .fill-g{fill:var(--green)} .dgm .fill-r{fill:var(--red)} .dgm .fill-c{fill:var(--cyan)} .dgm .fill-a{fill:var(--amber)} .dgm .fill-d{fill:var(--fg-dim)}
+.dgm .glow-g{filter:drop-shadow(0 0 6px rgba(74,222,128,.55))}
+.dgm .glow-c{filter:drop-shadow(0 0 6px rgba(70,211,240,.5))}
+.dgm .glow-r{filter:drop-shadow(0 0 6px rgba(255,92,87,.5))}
+.dgm .soft{fill:rgba(70,211,240,.06)} .dgm .soft-g{fill:rgba(74,222,128,.06)} .dgm .soft-r{fill:rgba(255,92,87,.07)} .dgm .soft-a{fill:rgba(242,177,52,.07)}
+.dgm .dash{stroke-dasharray:4 4}
+.dgm .draw{stroke-dasharray:1;stroke-dashoffset:1}
+.slide.active .dgm .draw{animation:dgmDraw 1.05s cubic-bezier(.4,.6,.2,1) forwards}
+@keyframes dgmDraw{to{stroke-dashoffset:0}}
+.dgm .pop{opacity:0}
+.slide.active .dgm .pop{animation:dgmPop .55s cubic-bezier(.2,.8,.2,1) forwards}
+@keyframes dgmPop{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}
+.dgm .pop{transform-box:fill-box;transform-origin:center}
+.slide.active .dgm .pulse{animation:dgmPulse 2.2s ease-in-out infinite}
+@keyframes dgmPulse{0%,100%{opacity:.5}50%{opacity:1}}
+/* ============================================================= */
+</style>
+</head>
+<body>
+
+<div class="deckbar">
+  <span class="dot"></span>
+  <b>lakeshore</b> / presentations / <b>plane-collapse</b>
+  <span class="spacer"></span>
+  <span>ADR&nbsp;0028 · 0022 · 0021 · 0023 · 0024 · 0025 · 0027</span>
+</div>
+<div class="counter"><i id="cur">01</i> / <span id="tot">14</span></div>
+<div class="rail"><span id="railfill"></span></div>
+<div class="hint">← → space · f fullscreen</div>
+
+<!-- 1 COVER — HERO: the grid collapse -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">Architecture Decision Record 0028 · deck 02</div>
+    <h1 class="r">Plane <em>collapse</em>.<span class="blink"></span></h1>
+    <p class="lead r" style="margin-top:14px">Turn a hand-written convention into a <strong>declared, generated primitive</strong>. One iteration per plane — until the surface an agent must get right stops being a product and becomes a sum.</p>
+
+    <div class="dgm r" style="max-width:960px;margin-top:20px">
+    <svg viewBox="0 0 960 250" role="img" aria-label="apps times planes collapse to apps plus planes: a red N by M matrix of hand copies collapses to one green row of apps and one green column of generated planes">
+      <defs>
+        <marker id="ahHero" markerWidth="11" markerHeight="11" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--cyan)" stroke-width="1.6"/></marker>
+      </defs>
+      <text class="cap" x="185" y="22" text-anchor="middle" style="fill:var(--red)">apps × planes — N·M hand copies, each drifting</text>
+      <!-- 5x6 red matrix -->
+      <g>
+        <!-- generated below in a loop-like unroll: 5 rows (apps) x 6 cols (planes) -->
+        <g class="pop"><rect class="node node-r soft-r" x="40"  y="38" width="42" height="26" rx="4"/></g>
+        <g class="pop" style="animation-delay:.02s"><rect class="node node-r soft-r" x="88"  y="38" width="42" height="26" rx="4"/></g>
+        <g class="pop" style="animation-delay:.04s"><rect class="node node-r soft-r" x="136" y="38" width="42" height="26" rx="4"/></g>
+        <g class="pop" style="animation-delay:.06s"><rect class="node node-r soft-r" x="184" y="38" width="42" height="26" rx="4"/></g>
+        <g class="pop" style="animation-delay:.08s"><rect class="node node-r soft-r" x="232" y="38" width="42" height="26" rx="4"/></g>
+        <g class="pop" style="animation-delay:.10s"><rect class="node node-r soft-r" x="280" y="38" width="42" height="26" rx="4"/></g>
+
+        <g class="pop" style="animation-delay:.04s"><rect class="node node-r soft-r" x="40"  y="70" width="42" height="26" rx="4"/></g>
+        <g class="pop" style="animation-delay:.06s"><rect class="node node-r soft-r" x="88"  y="70" width="42" height="26" rx="4"/></g>
+        <g class="pop" style="animation-delay:.08s"><rect class="node node-r soft-r" x="136" y="70" width="42" height="26" rx="4"/></g>
+        <g class="pop" style="animation-delay:.10s"><rect class="node node-r soft-r" x="184" y="70" width="42" height="26" rx="4"/></g>
+        <g class="pop" style="animation-delay:.12s"><rect class="node node-r soft-r" x="232" y="70" width="42" height="26" rx="4"/></g>
+        <g class="pop" style="animation-delay:.14s"><rect class="node node-r soft-r" x="280" y="70" width="42" height="26" rx="4"/></g>
+
+        <g class="pop" style="animation-delay:.08s"><rect class="node node-r soft-r" x="40"  y="102" width="42" height="26" rx="4"/></g>
+        <g class="pop" style="animation-delay:.10s"><rect class="node node-r soft-r" x="88"  y="102" width="42" height="26" rx="4"/></g>
+        <g class="pop" style="animation-delay:.12s"><rect class="node node-r soft-r" x="136" y="102" width="42" height="26" rx="4"/></g>
+        <g class="pop" style="animation-delay:.14s"><rect class="node node-r soft-r" x="184" y="102" width="42" height="26" rx="4"/></g>
+        <g class="pop" style="animation-delay:.16s"><rect class="node node-r soft-r" x="232" y="102" width="42" height="26" rx="4"/></g>
+        <g class="pop" style="animation-delay:.18s"><rect class="node node-r soft-r" x="280" y="102" width="42" height="26" rx="4"/></g>
+
+        <g class="pop" style="animation-delay:.12s"><rect class="node node-r soft-r" x="40"  y="134" width="42" height="26" rx="4"/></g>
+        <g class="pop" style="animation-delay:.14s"><rect class="node node-r soft-r" x="88"  y="134" width="42" height="26" rx="4"/></g>
+        <g class="pop" style="animation-delay:.16s"><rect class="node node-r soft-r" x="136" y="134" width="42" height="26" rx="4"/></g>
+        <g class="pop" style="animation-delay:.18s"><rect class="node node-r soft-r" x="184" y="134" width="42" height="26" rx="4"/></g>
+        <g class="pop" style="animation-delay:.20s"><rect class="node node-r soft-r" x="232" y="134" width="42" height="26" rx="4"/></g>
+        <g class="pop" style="animation-delay:.22s"><rect class="node node-r soft-r" x="280" y="134" width="42" height="26" rx="4"/></g>
+
+        <g class="pop" style="animation-delay:.16s"><rect class="node node-r soft-r" x="40"  y="166" width="42" height="26" rx="4"/></g>
+        <g class="pop" style="animation-delay:.18s"><rect class="node node-r soft-r" x="88"  y="166" width="42" height="26" rx="4"/></g>
+        <g class="pop" style="animation-delay:.20s"><rect class="node node-r soft-r" x="136" y="166" width="42" height="26" rx="4"/></g>
+        <g class="pop" style="animation-delay:.22s"><rect class="node node-r soft-r" x="184" y="166" width="42" height="26" rx="4"/></g>
+        <g class="pop" style="animation-delay:.24s"><rect class="node node-r soft-r" x="232" y="166" width="42" height="26" rx="4"/></g>
+        <g class="pop" style="animation-delay:.26s"><rect class="node node-r soft-r" x="280" y="166" width="42" height="26" rx="4"/></g>
+      </g>
+      <text class="cap" x="185" y="212" text-anchor="middle">5 apps × 6 planes = 30 cells to police</text>
+
+      <!-- big collapse arrow -->
+      <path class="edge edge-c draw" pathLength="1" style="animation-delay:.6s" d="M360,115 H470" marker-end="url(#ahHero)"/>
+      <text class="cap fill-c" x="415" y="105" text-anchor="middle" style="fill:var(--cyan)">collapse</text>
+
+      <!-- right: one green row (apps) + one green column (planes) -->
+      <text class="cap" x="740" y="22" text-anchor="middle" style="fill:var(--green)">apps + planes — declared once, generated</text>
+      <g class="pop glow-g" style="animation-delay:.85s">
+        <!-- top row: apps -->
+        <rect class="node node-g soft-g" x="560" y="38" width="52" height="30" rx="5"/>
+        <rect class="node node-g soft-g" x="620" y="38" width="52" height="30" rx="5"/>
+        <rect class="node node-g soft-g" x="680" y="38" width="52" height="30" rx="5"/>
+        <rect class="node node-g soft-g" x="740" y="38" width="52" height="30" rx="5"/>
+        <rect class="node node-g soft-g" x="800" y="38" width="52" height="30" rx="5"/>
+        <!-- left column: planes -->
+        <rect class="node node-g soft-g" x="560" y="76" width="52" height="116" rx="5"/>
+      </g>
+      <text class="cap" x="586" y="212" text-anchor="middle" style="fill:var(--green)">planes</text>
+      <text class="cap" x="740" y="212" text-anchor="middle" style="fill:var(--green)">apps</text>
+      <text class="lbl fill-g" x="705" y="150" text-anchor="middle" style="fill:var(--green);font-size:13px">5 + 6 = 11</text>
+    </svg>
+    </div>
+    <p class="note r"><code style="font-family:var(--mono);color:var(--red)">apps × planes</code> &nbsp;→&nbsp; <code style="font-family:var(--mono);color:var(--green)">apps + planes</code>, permanently. &nbsp;— ADR 0028, verbatim</p>
+  </div>
+</section>
+
+<!-- 2 THE FACET FRAME — culture vs structure -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">One facet of the factory · culture → structure</div>
+    <h2 class="r">"Please use the platform seam" is a <em>cultural</em> rule. It gets bypassed.</h2>
+    <div class="grid2 tight r" style="margin-top:26px">
+      <div style="padding:16px 18px;border-left:2px solid var(--red);background:rgba(255,92,87,.05)"><b style="color:var(--red);font-family:var(--mono);font-size:13px">CULTURAL — the failure</b><p style="color:var(--fg-dim);font-size:14px;margin-top:8px;line-height:1.5">A paved road with no forcing function. The seam is <i>available</i>; using it is a choice a builder makes or forgets. Every app re-grows its own auth, its own config load, its own sockets. The original <code style="font-family:var(--mono)">MountApp</code> shipped, and got bypassed anyway.</p></div>
+      <div style="padding:16px 18px;border-left:2px solid var(--green);background:rgba(74,222,128,.05)"><b style="color:var(--green);font-family:var(--mono);font-size:13px">STRUCTURAL — the counter</b><p style="color:var(--fg-dim);font-size:14px;margin-top:8px;line-height:1.5">Collapse the concern into a declared plane: one grammar, one generator, one chokepoint — and a <b style="color:var(--fg)">census that reds every hand-written instance</b>. Not using the primitive stops being a choice; it becomes a failed gate.</p></div>
+    </div>
+    <div class="quote r" style="margin-top:26px;max-width:52ch;font-size:clamp(17px,2vw,24px)">Adoption is arithmetic, not culture. The census + ratchet + boot-refusal are the adoption-forcing function paved-road platforms lack: not using the primitive is a red, not a choice.
+      <div class="src">— ADR 0028, "Boundaries that keep it honest", verbatim</div>
+    </div>
+  </div>
+</section>
+
+<!-- 3 THE 7-STEP LOOP — circular SVG -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">The method · one iteration per plane (ADR 0028)</div>
+    <h2 class="r" style="margin-bottom:4px">Seven steps, run once per plane. A cycle, not a checklist.</h2>
+
+    <div class="dgm r" style="max-width:940px;margin-top:14px">
+    <svg viewBox="0 0 940 430" role="img" aria-label="the seven-step plane-collapse loop as a ring: Model, Declare, Count, Generate, Convert, Ratchet, Review, with arrows travelling clockwise back to Model">
+      <defs><marker id="ahLoop" markerWidth="9" markerHeight="9" refX="6" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--green)" stroke-width="1.5"/></marker></defs>
+      <!-- ring arcs between 7 nodes on a circle r=155 centered (470,215); node angles start -90 -->
+      <!-- node centers (7 evenly spaced): computed and hardcoded -->
+      <!-- 0: -90°  (470, 60)   1: -38.57° (566.9,111.9)  2: 12.86° (621.1,181.3)
+           3: 64.29° (609.8,262.6) 4: 115.71° (539.6,309.9) 5: 167.14° (471.9,308.4 approx) ...
+           we hand-place clean coordinates below -->
+      <!-- arcs (drawn, glow) -->
+      <path class="edge edge-g draw" pathLength="1" d="M527,72 A155,155 0 0,1 612,150" marker-end="url(#ahLoop)"/>
+      <path class="edge edge-g draw" pathLength="1" style="animation-delay:.14s" d="M624,205 A155,155 0 0,1 596,290" marker-end="url(#ahLoop)"/>
+      <path class="edge edge-g draw" pathLength="1" style="animation-delay:.28s" d="M556,343 A155,155 0 0,1 470,370" marker-end="url(#ahLoop)"/>
+      <path class="edge edge-g draw" pathLength="1" style="animation-delay:.42s" d="M384,343 A155,155 0 0,1 316,290" marker-end="url(#ahLoop)"/>
+      <path class="edge edge-g draw" pathLength="1" style="animation-delay:.56s" d="M316,205 A155,155 0 0,1 328,150" marker-end="url(#ahLoop)"/>
+      <path class="edge edge-g draw" pathLength="1" style="animation-delay:.70s" d="M356,102 A155,155 0 0,1 413,72" marker-end="url(#ahLoop)"/>
+      <!-- center caption -->
+      <g class="pop" style="animation-delay:.5s"><text class="lblg" x="470" y="205" text-anchor="middle" style="font-size:17px">done is</text><text class="lblg" x="470" y="230" text-anchor="middle" style="font-size:17px;fill:var(--green)">computed</text><text class="cap" x="470" y="252" text-anchor="middle">then the next plane</text></g>
+
+      <!-- 7 nodes -->
+      <g class="pop"><circle class="node node-g glow-g" cx="470" cy="55" r="38"/><text class="cap fill-g" x="470" y="48" text-anchor="middle" style="fill:var(--green)">01</text><text class="lbl" x="470" y="63" text-anchor="middle" style="font-size:12px">Model</text></g>
+      <g class="pop" style="animation-delay:.12s"><circle class="node node-g" cx="638" cy="150" r="38"/><text class="cap fill-g" x="638" y="143" text-anchor="middle" style="fill:var(--green)">02</text><text class="lbl" x="638" y="158" text-anchor="middle" style="font-size:12px">Declare</text></g>
+      <g class="pop" style="animation-delay:.24s"><circle class="node node-a" cx="638" cy="345" r="38"/><text class="cap fill-a" x="638" y="338" text-anchor="middle" style="fill:var(--amber)">03</text><text class="lbl" x="638" y="353" text-anchor="middle" style="font-size:12px">Count</text></g>
+      <g class="pop" style="animation-delay:.36s"><circle class="node node-c" cx="470" cy="375" r="38"/><text class="cap fill-c" x="470" y="368" text-anchor="middle" style="fill:var(--cyan)">04</text><text class="lbl" x="470" y="383" text-anchor="middle" style="font-size:12px">Generate</text></g>
+      <g class="pop" style="animation-delay:.48s"><circle class="node node-c" cx="302" cy="345" r="38"/><text class="cap fill-c" x="302" y="338" text-anchor="middle" style="fill:var(--cyan)">05</text><text class="lbl" x="302" y="353" text-anchor="middle" style="font-size:12px">Convert</text></g>
+      <g class="pop" style="animation-delay:.60s"><circle class="node node-r" cx="302" cy="150" r="38"/><text class="cap fill-r" x="302" y="143" text-anchor="middle" style="fill:var(--red)">06</text><text class="lbl" x="302" y="158" text-anchor="middle" style="font-size:12px">Ratchet</text></g>
+      <g class="pop" style="animation-delay:.72s"><circle class="node node-g" cx="386" cy="80" r="34"/><text class="cap fill-g" x="386" y="74" text-anchor="middle" style="fill:var(--green)">07</text><text class="lbl" x="386" y="88" text-anchor="middle" style="font-size:11px">Review</text></g>
+    </svg>
+    </div>
+    <p class="note r" style="margin-top:10px"><b style="color:var(--fg-dim)">01</b> find a convention · <b style="color:var(--fg-dim)">02</b> seal a grammar in <code style="font-family:var(--mono)">specx</code> · <b style="color:var(--fg-dim)">03</b> census the bypasses · <b style="color:var(--fg-dim)">04</b> write one generator · <b style="color:var(--fg-dim)">05</b> break-first convert · <b style="color:var(--fg-dim)">06</b> ratchet shut · <b style="color:var(--fg-dim)">07</b> adversarial review. Sized so a plane fits one declaration + one interface in any context window.</p>
+  </div>
+</section>
+
+<!-- 4 THE DISEASE — dimensional analysis (kept tight, diagram-anchored) -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">The disease · dimensional analysis</div>
+    <h2 class="r">Hand-written surface grows as the <em>product</em> of two axes.</h2>
+    <p class="lead r" style="max-width:66ch">Take <strong>N apps</strong> × <strong>M concerns</strong>. If each app re-implements each concern by hand, the surface an agent must get right — and a reviewer must police — is <b style="color:var(--red)">N × M</b>. A route, socket, or event with <b style="color:var(--red)">no declared home</b> is invisible: a bypass wearing the costume of a feature. This is <i>Out of the Tarpit</i>'s <strong>accidental complexity</strong> — the same essence copied N ways, each copy a place to drift.</p>
+    <div class="code r" style="margin-top:22px;max-width:860px">
+      <div class="cbar"><u class="r"></u><u class="a"></u><u class="g"></u> the growth law <span>apps × planes</span></div>
+<pre><span class="cm">// before: every app re-implements every plane.</span>
+<span class="cm">// hand surface = |apps| · |planes|</span>
+moneybox   → routes cfg sockets streams init authz
+socialbox  → routes cfg sockets streams init authz
+thingbox   → routes cfg sockets streams init authz
+cstore     → routes cfg sockets streams init authz
+agentbox   → routes cfg sockets streams init authz
+<span class="r">    ↑ each cell hand-written, drifting, unaudited</span></pre>
+    </div>
+  </div>
+</section>
+
+<!-- 5 STEP 2 — DECLARE / THE REGISTRY (real registry.go preserved) -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">Step 2 · declare — language-oriented programming</div>
+    <h2 class="r">A sealed vocabulary beats an open convention every time.</h2>
+    <div class="grid2" style="margin-top:22px">
+      <div class="code r">
+        <div class="cbar"><u class="g"></u><u></u><u></u> tools/specx/registry.go <span>the closed world</span></div>
+<pre><span class="cm">// registered is the closed-world allowlist: our</span>
+<span class="cm">// grammars ∪ the foreign extensions we bless.</span>
+<span class="kw">var</span> registered = []grammar{
+  {name: <span class="g">XMCPName</span>,        schemaFile: <span class="s">"…x-mcp…"</span>},
+  {name: <span class="g">XAuthzName</span>,      schemaFile: <span class="s">"…x-authz…"</span>},
+  {name: <span class="g">XAuthzModelName</span>, schemaFile: <span class="s">"…"</span>},  <span class="cm">// 0027</span>
+  {name: <span class="g">XAppEventsName</span>,  schemaFile: <span class="s">"…"</span>},
+  {name: <span class="g">XAppJobsName</span>,    schemaFile: <span class="s">"…"</span>},
+  {name: <span class="g">XStreamName</span>,     schemaFile: <span class="s">"…"</span>},  <span class="cm">// 0021</span>
+  {name: <span class="g">XWSName</span>,         schemaFile: <span class="s">"…x-ws…"</span>}, <span class="cm">// 0025</span>
+  <span class="cm">// … x-webhook, x-app-daemons, x-proxy …</span>
+}</pre>
+      </div>
+      <div class="r">
+        <p class="body">Each plane's grammar is a <strong>little language</strong> with a committed meta-schema. The registry is the closed vocabulary: nothing outside it is representable inside our <code style="font-family:var(--mono);color:var(--cyan)">x-*</code> prefixes, so a typo like <code style="font-family:var(--mono);color:var(--red)">x-authz-relations</code> is a hard error, not a silent no-op.</p>
+        <p class="body" style="margin-top:14px"><strong>Reject planes without usage.</strong> A grammar is only minted when the census proves the convention is already in the field — reason-from-usage.</p>
+        <div style="margin-top:18px;padding:14px 16px;border-left:2px solid var(--cyan);background:rgba(70,211,240,.05)">
+          <p style="font-size:14px;color:var(--fg);line-height:1.5"><b style="color:var(--cyan)">Lineage:</b> Ward's language-oriented programming; Bentley's "little languages" (<i>Programming Pearls</i>); Fowler's DSLs. A sealed grammar makes the set of things you can say finite and known.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 6 STEP 3 — COUNT / CENSUS -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">Step 3 · count — totality, not sampling</div>
+    <div class="grid2">
+      <div class="r">
+        <h2>The census computes <em>used&nbsp;∧&nbsp;¬declared</em> — the complete work-list.</h2>
+        <p class="lead">A type-aware finder over the whole module. Its output is not a sample; it is <strong>every</strong> hand-written instance of the plane. In compiler terms: the terms the type checker cannot bind. Finite, enumerable — you can plan a wave against it.</p>
+      </div>
+      <div class="code r">
+        <div class="cbar"><u class="a"></u><u></u><u></u> moon run repo:spec-audit <span>census</span></div>
+<pre><span class="c">PLANE           analyzer      UNDECLARED</span>
+routes          routemount     <span class="g">0  ✓</span>
+sockets         wsaccept       <span class="g">0  ✓</span>
+config-keys     envget         <span class="g">0  ✓</span>
+init/seeds      rawsql         <span class="g">0  ✓</span>
+authz-model     —              <span class="g">0  ✓</span>
+────────────────────────────────────────
+<span class="cm"># a used-but-undeclared surface is an</span>
+<span class="cm"># untyped term. baseline is shrink-only.</span></pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 7 STEP 4 — GENERATE / ANTI-MDA -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">Step 4 · generate — the deepest possible module</div>
+    <h2 class="r">A generator has a <em>declaration-sized interface</em> and unbounded functionality.</h2>
+
+    <div class="dgm r" style="max-width:940px;margin-top:20px">
+    <svg viewBox="0 0 940 180" role="img" aria-label="one generic transform takes a declaration plus schemas and emits Go mount, codec, interface and a typed TS client — it never knows an app name or a domain type">
+      <defs><marker id="ahGen" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--cyan)" stroke-width="1.5"/></marker></defs>
+      <!-- inputs -->
+      <g class="pop"><rect class="node node-c" x="30" y="40" width="160" height="38" rx="8"/><text class="lbl fill-c" x="110" y="64" text-anchor="middle" style="fill:var(--cyan)">declaration</text></g>
+      <g class="pop" style="animation-delay:.08s"><rect class="node node-c" x="30" y="100" width="160" height="38" rx="8"/><text class="lbl fill-c" x="110" y="124" text-anchor="middle" style="fill:var(--cyan)">schemas</text></g>
+      <path class="edge edge-c draw" pathLength="1" style="animation-delay:.2s" d="M190,59 H360" marker-end="url(#ahGen)"/>
+      <path class="edge edge-c draw" pathLength="1" style="animation-delay:.28s" d="M190,119 H360" marker-end="url(#ahGen)"/>
+      <!-- generator box -->
+      <g class="pop" style="animation-delay:.35s"><rect class="node node-g glow-g" x="360" y="55" width="180" height="68" rx="11"/><text class="lblg fill-g" x="450" y="86" text-anchor="middle" style="fill:var(--green)">gen()</text><text class="cap" x="450" y="106" text-anchor="middle">generic transform</text></g>
+      <path class="edge edge-g draw" pathLength="1" style="animation-delay:.55s" d="M540,72 H700" marker-end="url(#ahGen)"/>
+      <path class="edge edge-g draw" pathLength="1" style="animation-delay:.62s" d="M540,89 H700"/>
+      <path class="edge edge-g draw" pathLength="1" style="animation-delay:.69s" d="M540,106 H700"/>
+      <!-- outputs -->
+      <g class="pop" style="animation-delay:.7s"><rect class="node node-g soft-g" x="700" y="30" width="210" height="30" rx="7"/><text class="lbl fill-g" x="805" y="50" text-anchor="middle" style="fill:var(--green)">Go mount + codec</text></g>
+      <g class="pop" style="animation-delay:.78s"><rect class="node node-g soft-g" x="700" y="66" width="210" height="30" rx="7"/><text class="lbl fill-g" x="805" y="86" text-anchor="middle" style="fill:var(--green)">Go handler interface</text></g>
+      <g class="pop" style="animation-delay:.86s"><rect class="node node-g soft-g" x="700" y="102" width="210" height="30" rx="7"/><text class="lbl fill-g" x="805" y="122" text-anchor="middle" style="fill:var(--green)">typed TS client</text></g>
+      <text class="cap" x="450" y="150" text-anchor="middle" style="fill:var(--amber)">no app name · no domain type · no essence — mechanics only</text>
+    </svg>
+    </div>
+
+    <div class="grid2 tight r" style="margin-top:8px;align-items:start">
+      <p class="body">Input is <code style="font-family:var(--mono);color:var(--cyan)">(declaration + schemas)</code> and nothing else. Correctness is fixed by <strong>synthetic grammar-level fixtures</strong>, never a real app's spec — arch-lint forbids <code style="font-family:var(--mono)">tools/*</code> from importing <code style="font-family:var(--mono)">apps/*</code>, so a generator can't be tuned to make one app pass.</p>
+      <div style="padding:14px 16px;border-left:2px solid var(--amber);background:rgba(242,177,52,.05)">
+        <p style="font-size:14px;color:var(--fg);line-height:1.5"><b style="color:var(--amber)">Anti-MDA guardrail:</b> MDA failed by generating <i>business logic</i> from models. Here generators emit mechanics only; essence stays hand-written. <i>"A generator here never knows what a budget is."</i> <span style="color:var(--fg-faint);font-family:var(--mono);font-size:12px">— ADR 0028 &amp; 0022, verbatim</span></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 8 STEP 5 — CONVERT BREAK-FIRST -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">Step 5 · convert — break-first, branch-internal</div>
+    <h2 class="r">Delete the seam so the <em>compiler</em> enumerates every call site.</h2>
+    <div class="grid2" style="margin-top:22px">
+      <div class="r">
+        <ul class="ticks">
+          <li><b>Break first.</b> Inside one worktree, remove the old seam — the compiler's error list <i>is</i> the exhaustive set of call sites.</li>
+          <li><b>Mechanical subset via patches.</b> <code style="font-family:var(--mono)">gopatch</code> + <code style="font-family:var(--mono)">//go:fix inline</code> shims apply the rote rewrites; the residual errors are the <b>judgment list</b>.</li>
+          <li><b>Only green merges.</b> Main is never red mid-wave; the branch absorbs the breakage.</li>
+        </ul>
+        <p class="note" style="margin-top:16px">Lineage: semantic patches (Coccinelle → gopatch) + Go's <code style="font-family:var(--mono)">//go:fix</code> inline directive for API migration.</p>
+      </div>
+      <div class="code r">
+        <div class="cbar"><u class="r"></u><u class="a"></u><u class="g"></u> the wave <span>one worktree landing</span></div>
+<pre><span class="r">- websocket.Accept(w, r, …)</span>       <span class="cm">// seam deleted</span>
+<span class="c">$ go build ./...</span>
+<span class="r">apps/agentbox/…/chat.go:33: undefined</span>
+<span class="r">apps/thingbox/…/shell.go:41: undefined</span>
+<span class="r">… 6 sites — the exhaustive work-list</span>
+
+<span class="a">$ gopatch -p ws.patch ./...</span>   <span class="cm"># mechanical subset</span>
+<span class="g">$ go build ./...  → ok</span>        <span class="cm"># only green merges</span></pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 9 STEP 6 — THE RATCHET (staircase SVG) -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">Step 6 · ratchet — regrowth is unrepresentable</div>
+    <h2 class="r">A <em>shrink-only</em> baseline, guarded against its merge-base.</h2>
+
+    <div class="dgm r" style="max-width:920px;margin-top:16px">
+    <svg viewBox="0 0 920 340" role="img" aria-label="a descending staircase: undeclared census counts fall wave by wave and can only go down; a new census class lands at zero; any plus-one is a red gate blocked above the staircase">
+      <defs><marker id="ahRat" markerWidth="9" markerHeight="9" refX="6" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--green)" stroke-width="1.4"/></marker></defs>
+      <!-- axes -->
+      <line class="edge" x1="70" y1="40" x2="70" y2="280"/>
+      <line class="edge" x1="70" y1="280" x2="860" y2="280"/>
+      <text class="cap" x="34" y="60" text-anchor="middle" transform="rotate(-90 34 160)">undeclared uses</text>
+      <text class="cap" x="465" y="308" text-anchor="middle">waves →</text>
+      <!-- descending bars: monotonic down -->
+      <g class="pop"><rect class="node node-r soft-r" x="110" y="70"  width="80" height="210" rx="3"/><text class="lbl fill-r" x="150" y="60" text-anchor="middle" style="fill:var(--red);font-size:13px">17</text></g>
+      <g class="pop" style="animation-delay:.1s"><rect class="node node-a soft-a" x="230" y="130" width="80" height="150" rx="3"/><text class="lbl fill-a" x="270" y="120" text-anchor="middle" style="fill:var(--amber);font-size:13px">11</text></g>
+      <g class="pop" style="animation-delay:.2s"><rect class="node node-a soft-a" x="350" y="185" width="80" height="95" rx="3"/><text class="lbl fill-a" x="390" y="175" text-anchor="middle" style="fill:var(--amber);font-size:13px">6</text></g>
+      <g class="pop" style="animation-delay:.3s"><rect class="node node-c soft" x="470" y="228" width="80" height="52" rx="3"/><text class="lbl fill-c" x="510" y="218" text-anchor="middle" style="fill:var(--cyan);font-size:13px">2</text></g>
+      <g class="pop" style="animation-delay:.4s"><rect class="node node-g soft-g glow-g" x="590" y="262" width="80" height="18" rx="3"/><text class="lbl fill-g" x="630" y="252" text-anchor="middle" style="fill:var(--green);font-size:13px">0 ✓</text></g>
+      <!-- staircase step line drawn over tops -->
+      <path class="edge edge-c draw" pathLength="1" style="animation-delay:.5s" d="M110,70 H190 V130 H310 V185 H430 V228 H550 V262 H670"/>
+      <!-- new census class lands at 0 -->
+      <g class="pop" style="animation-delay:.6s"><rect class="node node-g soft-g glow-g" x="710" y="262" width="80" height="18" rx="3"/><text class="cap fill-g" x="750" y="252" text-anchor="middle" style="fill:var(--green)">new class</text><text class="lbl fill-g" x="750" y="275" text-anchor="middle" style="fill:var(--green);font-size:11px">@ 0</text></g>
+      <!-- the blocked +1 -->
+      <g class="pop glow-r" style="animation-delay:.75s">
+        <rect class="node node-r soft-r dash" x="590" y="120" width="80" height="120" rx="3"/>
+        <text class="lbl fill-r" x="630" y="110" text-anchor="middle" style="fill:var(--red);font-size:13px">+1</text>
+        <circle cx="630" cy="180" r="16" fill="var(--ink-3)" stroke="var(--red)" stroke-width="1.6"/>
+        <path d="M622,172 L638,188 M638,172 L622,188" stroke="var(--red)" stroke-width="2"/>
+        <text class="cap fill-r" x="630" y="102" text-anchor="middle" style="fill:var(--red)">RED GATE</text>
+      </g>
+    </svg>
+    </div>
+    <p class="note r" style="margin-top:8px"><b style="color:var(--red)">used ∧ ¬declared</b> (an untyped term) is caught by the census; <b style="color:var(--red)">declared ∧ ¬implemented</b> (a dead binding) refuses to boot. Baseline shrink-only + merge-base-guarded → <b style="color:var(--green)">regrowth is unrepresentable</b>; boot/link audits red the unlinked in both directions, so a lie can't reach production.</p>
+  </div>
+</section>
+
+<!-- 10 THE SCOREBOARD — 5 planes as small-multiple pipelines -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">The scoreboard · five planes collapsed this campaign</div>
+    <h2 class="r" style="margin-bottom:12px">Each plane: convention <span style="color:var(--fg-faint)">→</span> grammar <span style="color:var(--fg-faint)">→</span> generator <span style="color:var(--fg-faint)">→</span> hand-copies deleted.</h2>
+
+    <div class="dgm r" style="max-width:1140px">
+    <svg viewBox="0 0 1140 340" role="img" aria-label="five small-multiple pipelines, one per collapsed plane: streams 0021, init 0023, config 0024, sockets 0025, authz 0027 — each showing convention arrow grammar arrow generator arrow a green deleted-hand-copies result">
+      <defs><marker id="ahSc" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" fill="none" stroke="var(--line-2)" stroke-width="1.3"/></marker></defs>
+      <!-- column headers -->
+      <text class="cap" x="150" y="20" text-anchor="middle">was · convention</text>
+      <text class="cap" x="470" y="20" text-anchor="middle">grammar</text>
+      <text class="cap" x="720" y="20" text-anchor="middle">generator</text>
+      <text class="cap fill-g" x="985" y="20" text-anchor="middle" style="fill:var(--green)">hand-copies deleted</text>
+
+      <!-- ROW TEMPLATE: 5 rows at y = 45,100,155,210,265 (row height 46) -->
+      <!-- row 1: streams 0021 -->
+      <g class="pop">
+        <text class="lbl fill-c" x="20" y="63" style="fill:var(--cyan);font-size:11px">streams · 0021</text>
+        <rect class="node node-r" x="140" y="46" width="150" height="30" rx="6"/><text class="cap" x="215" y="65" text-anchor="middle">11 SSE, type: string</text>
+        <path class="edge draw" pathLength="1" d="M292,61 H400" marker-end="url(#ahSc)"/>
+        <rect class="node node-c" x="402" y="46" width="130" height="30" rx="6"/><text class="lbl fill-c" x="467" y="65" text-anchor="middle" style="fill:var(--cyan);font-size:10px">x-stream</text>
+        <path class="edge draw" pathLength="1" d="M534,61 H642" marker-end="url(#ahSc)"/>
+        <rect class="node" x="644" y="46" width="130" height="30" rx="6"/><text class="lbl" x="709" y="65" text-anchor="middle" style="font-size:10px">streamgen</text>
+        <path class="edge edge-g draw" pathLength="1" d="M776,61 H884" marker-end="url(#ahSc)"/>
+        <rect class="node node-g soft-g" x="886" y="46" width="230" height="30" rx="6"/><text class="lbl fill-g" x="1001" y="65" text-anchor="middle" style="fill:var(--green);font-size:10px">FE hand-casts gone · wire checked</text>
+      </g>
+      <!-- row 2: init 0023 -->
+      <g class="pop" style="animation-delay:.1s">
+        <text class="lbl fill-c" x="20" y="118" style="fill:var(--cyan);font-size:11px">init · 0023</text>
+        <rect class="node node-r" x="140" y="101" width="150" height="30" rx="6"/><text class="cap" x="215" y="120" text-anchor="middle">seed SQL + boot Go</text>
+        <path class="edge draw" pathLength="1" d="M292,116 H400" marker-end="url(#ahSc)"/>
+        <rect class="node node-c" x="402" y="101" width="130" height="30" rx="6"/><text class="lbl fill-c" x="467" y="120" text-anchor="middle" style="fill:var(--cyan);font-size:10px">db/seeds dir</text>
+        <path class="edge draw" pathLength="1" d="M534,116 H642" marker-end="url(#ahSc)"/>
+        <rect class="node" x="644" y="101" width="130" height="30" rx="6"/><text class="lbl" x="709" y="120" text-anchor="middle" style="font-size:10px">boot bootstep</text>
+        <path class="edge edge-g draw" pathLength="1" d="M776,116 H884" marker-end="url(#ahSc)"/>
+        <rect class="node node-g soft-g" x="886" y="101" width="230" height="30" rx="6"/><text class="lbl fill-g" x="1001" y="120" text-anchor="middle" style="fill:var(--green);font-size:10px">boot Go → .sql · drop a file, converge</text>
+      </g>
+      <!-- row 3: config 0024 -->
+      <g class="pop" style="animation-delay:.2s">
+        <text class="lbl fill-c" x="20" y="173" style="fill:var(--cyan);font-size:11px">config · 0024</text>
+        <rect class="node node-r" x="140" y="156" width="150" height="30" rx="6"/><text class="cap" x="215" y="175" text-anchor="middle">hand Go struct only</text>
+        <path class="edge draw" pathLength="1" d="M292,171 H400" marker-end="url(#ahSc)"/>
+        <rect class="node node-c" x="402" y="156" width="130" height="30" rx="6"/><text class="lbl fill-c" x="467" y="175" text-anchor="middle" style="fill:var(--cyan);font-size:9px">config.schema.yaml</text>
+        <path class="edge draw" pathLength="1" d="M534,171 H642" marker-end="url(#ahSc)"/>
+        <rect class="node" x="644" y="156" width="130" height="30" rx="6"/><text class="lbl" x="709" y="175" text-anchor="middle" style="font-size:10px">configgen</text>
+        <path class="edge edge-g draw" pathLength="1" d="M776,171 H884" marker-end="url(#ahSc)"/>
+        <rect class="node node-g soft-g" x="886" y="156" width="230" height="30" rx="6"/><text class="lbl fill-g" x="1001" y="175" text-anchor="middle" style="fill:var(--green);font-size:10px">struct + Load generated · envget red</text>
+      </g>
+      <!-- row 4: sockets 0025 -->
+      <g class="pop" style="animation-delay:.3s">
+        <text class="lbl fill-c" x="20" y="228" style="fill:var(--cyan);font-size:11px">sockets · 0025</text>
+        <rect class="node node-r" x="140" y="211" width="150" height="30" rx="6"/><text class="cap" x="215" y="230" text-anchor="middle">6 hand ws.Accept</text>
+        <path class="edge draw" pathLength="1" d="M292,226 H400" marker-end="url(#ahSc)"/>
+        <rect class="node node-c" x="402" y="211" width="130" height="30" rx="6"/><text class="lbl fill-c" x="467" y="230" text-anchor="middle" style="fill:var(--cyan);font-size:10px">x-ws</text>
+        <path class="edge draw" pathLength="1" d="M534,226 H642" marker-end="url(#ahSc)"/>
+        <rect class="node" x="644" y="211" width="130" height="30" rx="6"/><text class="lbl" x="709" y="230" text-anchor="middle" style="font-size:9px">wsgen + saas/wsx</text>
+        <path class="edge edge-g draw" pathLength="1" d="M776,226 H884" marker-end="url(#ahSc)"/>
+        <rect class="node node-g soft-g" x="886" y="211" width="230" height="30" rx="6"/><text class="lbl fill-g" x="1001" y="230" text-anchor="middle" style="fill:var(--green);font-size:10px">6 → declarations · a 7th unrepresentable</text>
+      </g>
+      <!-- row 5: authz 0027 -->
+      <g class="pop" style="animation-delay:.4s">
+        <text class="lbl fill-c" x="20" y="283" style="fill:var(--cyan);font-size:11px">authz model · 0027</text>
+        <rect class="node node-r" x="140" y="266" width="150" height="30" rx="6"/><text class="cap" x="215" y="285" text-anchor="middle">hand Policy per app</text>
+        <path class="edge draw" pathLength="1" d="M292,281 H400" marker-end="url(#ahSc)"/>
+        <rect class="node node-c" x="402" y="266" width="130" height="30" rx="6"/><text class="lbl fill-c" x="467" y="285" text-anchor="middle" style="fill:var(--cyan);font-size:9px">x-authz-model</text>
+        <path class="edge draw" pathLength="1" d="M534,281 H642" marker-end="url(#ahSc)"/>
+        <rect class="node" x="644" y="266" width="130" height="30" rx="6"/><text class="lbl" x="709" y="285" text-anchor="middle" style="font-size:10px">authzgen</text>
+        <path class="edge edge-g draw" pathLength="1" d="M776,281 H884" marker-end="url(#ahSc)"/>
+        <rect class="node node-g soft-g" x="886" y="266" width="230" height="30" rx="6"/><text class="lbl fill-g" x="1001" y="285" text-anchor="middle" style="fill:var(--green);font-size:10px">hand policies gone · typo = lint red</text>
+      </g>
+    </svg>
+    </div>
+    <p class="note r" style="margin-top:6px">Each row is one full turn of the seven-step loop. Adoption status lives in <code style="font-family:var(--mono)">repo:spec-audit</code>, never a doc table.</p>
+  </div>
+</section>
+
+<!-- 11 WORKED EXAMPLE — SOCKETS (before/after diagram + real echo.yaml) -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">Worked example · sockets (ADR 0025)</div>
+    <h2 class="r" style="margin-bottom:10px">Six hand sockets → one declaration each. A seventh is <em>unrepresentable</em>.</h2>
+
+    <div class="dgm r" style="max-width:1140px;margin-bottom:16px">
+    <svg viewBox="0 0 1140 150" role="img" aria-label="before: six scattered red hand websocket.Accept calls; after: one x-ws declaration generating mount, codec, handler interface and FE client; a seventh hand socket is blocked as unrepresentable">
+      <defs><marker id="ahBA" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--cyan)" stroke-width="1.5"/></marker></defs>
+      <!-- before: 6 scattered red boxes -->
+      <text class="cap" x="140" y="16" text-anchor="middle" style="fill:var(--red)">before · 6 hand websocket.Accept</text>
+      <g class="pop"><rect class="node node-r soft-r" x="30" y="30" width="66" height="24" rx="4"/><rect class="node node-r soft-r" x="110" y="58" width="66" height="24" rx="4"/><rect class="node node-r soft-r" x="40" y="86" width="66" height="24" rx="4"/><rect class="node node-r soft-r" x="150" y="30" width="66" height="24" rx="4"/><rect class="node node-r soft-r" x="170" y="90" width="66" height="24" rx="4"/><rect class="node node-r soft-r" x="70" y="118" width="66" height="24" rx="4"/></g>
+      <text class="cap" x="140" y="145" text-anchor="middle">ad-hoc frame handling ×6 · invisible to spec</text>
+      <!-- arrow -->
+      <path class="edge edge-c draw" pathLength="1" style="animation-delay:.4s" d="M280,80 H420" marker-end="url(#ahBA)"/>
+      <text class="cap fill-c" x="350" y="70" text-anchor="middle" style="fill:var(--cyan)">x-ws + wsgen</text>
+      <!-- after: one decl fanning out -->
+      <text class="cap" x="640" y="16" text-anchor="middle" style="fill:var(--green)">after · one declaration</text>
+      <g class="pop" style="animation-delay:.55s"><rect class="node node-g glow-g" x="450" y="62" width="150" height="40" rx="9"/><text class="lbl fill-g" x="525" y="86" text-anchor="middle" style="fill:var(--green)">x-ws: { … }</text></g>
+      <path class="edge edge-g draw" pathLength="1" style="animation-delay:.7s" d="M600,72 H700"/>
+      <path class="edge edge-g draw" pathLength="1" style="animation-delay:.76s" d="M600,82 H700"/>
+      <path class="edge edge-g draw" pathLength="1" style="animation-delay:.82s" d="M600,92 H700"/>
+      <path class="edge edge-g draw" pathLength="1" style="animation-delay:.88s" d="M600,102 H700"/>
+      <g class="pop" style="animation-delay:.8s"><rect class="node node-g soft-g" x="702" y="30" width="150" height="24" rx="6"/><text class="cap fill-g" x="777" y="46" text-anchor="middle" style="fill:var(--green)">gen mount</text></g>
+      <g class="pop" style="animation-delay:.86s"><rect class="node node-g soft-g" x="702" y="60" width="150" height="24" rx="6"/><text class="cap fill-g" x="777" y="76" text-anchor="middle" style="fill:var(--green)">frame codec</text></g>
+      <g class="pop" style="animation-delay:.92s"><rect class="node node-g soft-g" x="702" y="90" width="150" height="24" rx="6"/><text class="cap fill-g" x="777" y="106" text-anchor="middle" style="fill:var(--green)">handler iface</text></g>
+      <g class="pop" style="animation-delay:.98s"><rect class="node node-g soft-g" x="702" y="120" width="150" height="24" rx="6"/><text class="cap fill-g" x="777" y="136" text-anchor="middle" style="fill:var(--green)">FE client</text></g>
+      <!-- 7th blocked -->
+      <g class="pop glow-r" style="animation-delay:1.05s">
+        <rect class="node node-r soft-r dash" x="920" y="60" width="180" height="44" rx="9"/>
+        <circle cx="945" cy="82" r="13" fill="var(--ink-3)" stroke="var(--red)" stroke-width="1.5"/>
+        <path d="M938,75 L952,89 M952,75 L938,89" stroke="var(--red)" stroke-width="2"/>
+        <text class="cap fill-r" x="1020" y="79" text-anchor="middle" style="fill:var(--red)">a 7th hand socket</text>
+        <text class="cap fill-r" x="1020" y="93" text-anchor="middle" style="fill:var(--red)">is unrepresentable</text>
+      </g>
+    </svg>
+    </div>
+
+    <div class="grid2" style="align-items:start">
+      <div class="code r">
+        <div class="cbar"><u class="g"></u><u></u><u></u> starter/saas/api/paths/echo.yaml <span>x-ws · adopter #0</span></div>
+<pre>/api/v1/ws/echo:
+  get:
+    operationId: <span class="c">echoSocket</span>
+    <span class="cm"># x-authz MANDATORY on a socket op; the</span>
+    <span class="cm"># generated mount evaluates it BEFORE wsx.Accept</span>
+    <span class="g">x-authz:</span> { relations: [member] }
+    <span class="g">x-ws:</span>
+      client:
+        discriminator: type
+        frames:
+          - { name: <span class="a">ping</span>, payload: EchoPing }
+      server:
+        discriminator: kind
+        frames:
+          - { name: <span class="a">pong</span>, payload: EchoPong }</pre>
+      </div>
+      <div class="r">
+        <p class="body">From this one <code style="font-family:var(--mono)">x-ws</code> block, <code style="font-family:var(--mono);color:var(--cyan)">tools/wsgen</code> derives the mount over <code style="font-family:var(--mono)">saas/wsx</code>, the frame codec, the Go <code style="font-family:var(--mono)">EchoSocketHandler</code> interface, and the typed FE export <code style="font-family:var(--mono)">connectEchoSocket()</code>.</p>
+        <ul class="ticks" style="margin-top:12px">
+          <li><code style="font-family:var(--mono)">saas/wsx</code> owns the module's <b>only</b> <code style="font-family:var(--mono)">websocket.Accept</code> — ping, close &amp; concurrency once.</li>
+          <li>The app's <b>entire hand surface</b> is <code style="font-family:var(--mono)">echosocket.go</code> — <code style="font-family:var(--mono)">OnConnect</code> / <code style="font-family:var(--mono)">OnPing</code>.</li>
+          <li>The <code style="font-family:var(--mono)">wsaccept</code> analyzer + FE literal-<code style="font-family:var(--mono)">WebSocket</code> ban make a <b>7th hand socket unrepresentable</b>.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 12 CONFIG PLANE — REAL SNIPPET -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">A second plane, concretely · config (ADR 0024)</div>
+    <h2 class="r">The hand struct was the only schema. Now the schema is the declaration.</h2>
+    <div class="grid2" style="margin-top:22px">
+      <div class="code r">
+        <div class="cbar"><u class="g"></u><u></u><u></u> starter/saas/config.schema.yaml <span>adopter #0</span></div>
+<pre><span class="cm"># the ONE declaration of the app's config surface</span>
+go_out: <span class="s">internal/config/config.gen.go</span>
+env_out: <span class="s">.env.dev</span>
+include:
+  - { path: <span class="s">…/saas/auth/config.schema.yaml</span>, as: Auth }
+  - { path: <span class="s">…/core/analytics/config…</span>, as: PostHog }
+keys:
+  database_url:
+    type: <span class="c">string</span>
+    go_name: DatabaseURL
+    description: BYPASSRLS owner DSN.
+  smtp_pass:
+    type: <span class="c">string</span>
+    <span class="a">secret: true</span>          <span class="cm"># feeds gitleaks patterns</span>
+    go_name: SMTPPass</pre>
+      </div>
+      <div class="r">
+        <p class="body"><code style="font-family:var(--mono);color:var(--cyan)">tools/configgen</code> generates the Go struct (koanf tags), a <strong>fail-closed <code style="font-family:var(--mono)">Load</code></strong> (missing-required = boot refusal — the Elm flags-decode-failure analog), the <code style="font-family:var(--mono)">.env.dev</code> template, and the deploy-time <code style="font-family:var(--mono)">.env</code> validator (validate at install, not runtime).</p>
+        <p class="body" style="margin-top:14px">Platform packages own their config <strong>fragments</strong> — <code style="font-family:var(--mono)">auth</code>, <code style="font-family:var(--mono)">analytics</code> — and apps include them by path: the spec-fragment ownership law applied to config. A config key exists <b>exactly once</b>.</p>
+        <div style="margin-top:18px;padding:14px 16px;border-left:2px solid var(--green);background:rgba(74,222,128,.05)">
+          <p style="font-size:14px;color:var(--fg);line-height:1.5">The new gate: an <code style="font-family:var(--mono)">envget</code> census class. An <code style="font-family:var(--mono)">os.Getenv</code> outside <code style="font-family:var(--mono)">core/config</code> is a flags-plane bypass — <b style="color:var(--red)">red</b>.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 13 ADOPTION IS ARITHMETIC — paved road vs census+ratchet -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">Why it holds · adoption is arithmetic</div>
+    <h2 class="r" style="margin-bottom:12px">A paved road is a choice. A census + ratchet is a <em>red</em>.</h2>
+
+    <div class="dgm r" style="max-width:1000px;margin-top:8px">
+    <svg viewBox="0 0 1000 300" role="img" aria-label="two contrasting flows: top, a paved road where an actor may take the seam or take a bypass that silently ships; bottom, census plus ratchet plus boot-refusal where the bypass hits a red gate and cannot ship">
+      <defs>
+        <marker id="ahAr" markerWidth="9" markerHeight="9" refX="6" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--green)" stroke-width="1.4"/></marker>
+        <marker id="ahArR" markerWidth="9" markerHeight="9" refX="6" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--red)" stroke-width="1.4"/></marker>
+      </defs>
+      <!-- TOP: paved road -->
+      <text class="cap fill-r" x="70" y="30" style="fill:var(--red)">CULTURAL · opt-in paved road</text>
+      <g class="pop"><rect class="node" x="40" y="46" width="110" height="42" rx="9"/><text class="lbl" x="95" y="72" text-anchor="middle">builder</text></g>
+      <!-- fork -->
+      <path class="edge edge-g draw" pathLength="1" d="M150,60 H300" marker-end="url(#ahAr)"/>
+      <path class="edge edge-r dash draw" pathLength="1" style="animation-delay:.15s" d="M150,74 C230,74 230,120 300,120" marker-end="url(#ahArR)"/>
+      <g class="pop" style="animation-delay:.2s"><rect class="node node-g soft-g" x="300" y="40" width="150" height="40" rx="9"/><text class="lbl fill-g" x="375" y="65" text-anchor="middle" style="fill:var(--green)">uses the seam</text></g>
+      <g class="pop" style="animation-delay:.3s"><rect class="node node-r soft-r" x="300" y="100" width="150" height="40" rx="9"/><text class="lbl fill-r" x="375" y="125" text-anchor="middle" style="fill:var(--red)">rolls own</text></g>
+      <path class="edge edge-r dash draw" pathLength="1" style="animation-delay:.45s" d="M450,120 H640" marker-end="url(#ahArR)"/>
+      <g class="pop" style="animation-delay:.55s"><rect class="node node-r soft-r" x="640" y="100" width="200" height="40" rx="9"/><text class="lbl fill-r" x="740" y="125" text-anchor="middle" style="fill:var(--red)">bypass ships silently</text></g>
+
+      <!-- divider -->
+      <line class="edge dash" x1="40" y1="165" x2="960" y2="165"/>
+
+      <!-- BOTTOM: census + ratchet -->
+      <text class="cap fill-g" x="70" y="196" style="fill:var(--green)">STRUCTURAL · census + ratchet + boot-refusal</text>
+      <g class="pop" style="animation-delay:.2s"><rect class="node" x="40" y="212" width="110" height="42" rx="9"/><text class="lbl" x="95" y="238" text-anchor="middle">builder</text></g>
+      <path class="edge edge-r dash draw" pathLength="1" style="animation-delay:.35s" d="M150,233 H300" marker-end="url(#ahArR)"/>
+      <g class="pop" style="animation-delay:.45s"><rect class="node node-r soft-r" x="300" y="212" width="150" height="42" rx="9"/><text class="lbl fill-r" x="375" y="238" text-anchor="middle" style="fill:var(--red)">rolls own</text></g>
+      <path class="edge edge-r dash draw" pathLength="1" style="animation-delay:.6s" d="M450,233 H560" marker-end="url(#ahArR)"/>
+      <!-- red gate wall -->
+      <g class="pop glow-r" style="animation-delay:.7s">
+        <rect class="node node-r" x="560" y="196" width="150" height="74" rx="10" fill="rgba(255,92,87,.1)"/>
+        <text class="lbl fill-r" x="635" y="226" text-anchor="middle" style="fill:var(--red)">census +1</text>
+        <text class="cap fill-r" x="635" y="244" text-anchor="middle" style="fill:var(--red)">= RED GATE</text>
+      </g>
+      <!-- blocked from shipping -->
+      <path class="edge edge-r dash draw" pathLength="1" style="animation-delay:.85s" d="M710,233 H820"/>
+      <g class="pop" style="animation-delay:.95s"><circle cx="850" cy="233" r="18" fill="var(--ink-3)" stroke="var(--red)" stroke-width="1.6" class="glow-r"/><path d="M841,224 L859,242 M859,224 L841,242" stroke="var(--red)" stroke-width="2.2"/><text class="cap fill-r" x="850" y="272" text-anchor="middle" style="fill:var(--red)">cannot ship</text></g>
+    </svg>
+    </div>
+    <p class="note r" style="margin-top:8px">Same builder, same shortcut. The paved road lets the bypass through; the census makes it a failed gate. Not using the primitive stops being a choice.</p>
+  </div>
+</section>
+
+<!-- 14 FUTURE R&D + COLOPHON (merged close) — kept verbatim cards + resources -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker a r">Future R&amp;D · more planes, and a self-driving loop</div>
+    <h2 class="r" style="margin-bottom:20px">Where plane-collapse goes next.</h2>
+    <div class="cards" style="margin-bottom:26px">
+      <div class="card rnd r"><h3>① More planes to collapse</h3><p>NATS subjects via AsyncAPI <code>x-subjects</code> (the device plane, named in ADR 0025), schedules/cron, and outbound <code>x-webhook</code> deliveries — each already visible in the census.</p></div>
+      <div class="card rnd r"><h3>② Self-proposing planes</h3><p>An agent mines census hotspots — recurring <code>rawsql</code> or <code>routemount</code> shapes — and <i>drafts the next grammar</i>. The loop, self-driven.</p></div>
+      <div class="card rnd r"><h3>③ Automatic conversion</h3><p>Generate the <code>gopatch</code>/<code>//go:fix</code> shim set from the grammar diff, so the mechanical subset of a wave is itself mechanized — humans touch only the judgment list.</p></div>
+      <div class="card rnd r"><h3>④ Cross-repo registry</h3><p>Export <code>tools/specx</code> + the census as a reusable compiler others target — the substrate as a product, not just an internal invariant.</p></div>
+      <div class="card rnd r"><h3>⑤ Faithful-transform proofs</h3><p>Property-based / formal proof that a generator is a faithful transform of its fixtures — raising anti-MDA from convention to theorem.</p></div>
+      <div class="card rnd r"><h3>⑥ Census-as-coverage</h3><p>A trended "declared-plane %" per app — the substrate's own progress bar toward a fully-declared world.</p></div>
+    </div>
+    <div class="res r" style="border-top:1px solid var(--line);padding-top:16px">
+      <div class="ri"><span class="n">01</span><span class="t">ADR 0028 — The plane-collapse method</span><span class="d">docs/adr/0028</span></div>
+      <div class="ri"><span class="n">02</span><span class="t">ADR 0022 — The substrate is a compiler; the platform is its runtime</span><span class="d">docs/adr/0022</span></div>
+      <div class="ri"><span class="n">03</span><span class="t">Landed planes — 0021 streams · 0023 init · 0024 config · 0025 sockets · 0027 authz</span><span class="d">docs/adr/002{1,3,4,5,7}</span></div>
+      <div class="ri"><span class="n">04</span><span class="t">Out of the Tarpit — Moseley &amp; Marks (2006) · essential/accidental split</span><span class="d">Functional Relational Programming</span></div>
+      <div class="ri"><span class="n">05</span><span class="t">Language-Oriented Programming (Ward) · "little languages" (Bentley) · DSLs (Fowler) · semantic patches (gopatch/Coccinelle) · Go <code>//go:fix</code></span><span class="d">lineage</span></div>
+    </div>
+    <p class="lead r" style="margin-top:20px;max-width:64ch">A route or capability with no registered home is a <strong>bypass, not a feature</strong>. Plane-collapse is how you find its grammar — or design the missing one.<span class="blink"></span></p>
+  </div>
+</section>
+
+<script>
+const slides=[...document.querySelectorAll('.slide')];
+let i=0; const tot=slides.length;
+document.getElementById('tot').textContent=String(tot).padStart(2,'0');
+function show(n){
+  i=Math.max(0,Math.min(tot-1,n));
+  slides.forEach((s,k)=>s.classList.toggle('active',k===i));
+  document.getElementById('cur').textContent=String(i+1).padStart(2,'0');
+  document.getElementById('railfill').style.width=((i+1)/tot*100)+'%';
+  location.hash=i+1;
+}
+function next(){show(i+1)} function prev(){show(i-1)}
+addEventListener('keydown',e=>{
+  if(['ArrowRight','ArrowDown',' ','PageDown'].includes(e.key)){e.preventDefault();next()}
+  else if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key)){e.preventDefault();prev()}
+  else if(e.key==='Home'){show(0)} else if(e.key==='End'){show(tot-1)}
+  else if(e.key==='f'){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}
+});
+addEventListener('click',e=>{ if(e.target.closest('a'))return; e.clientX < innerWidth*0.28 ? prev() : next(); });
+show((parseInt(location.hash.slice(1))||1)-1);
+</script>
+</body>
+</html>

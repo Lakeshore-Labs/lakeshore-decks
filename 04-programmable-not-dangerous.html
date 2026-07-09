@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Programmable, Not Dangerous — Lakeshore</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,900&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#05090d; --ink-2:#0a1017; --ink-3:#111a24; --line:#1c2a37; --line-2:#2b3f52;
+  --fg:#d7e2ea; --fg-dim:#8ea3b4; --fg-faint:#52697c;
+  --green:#4ade80; --green-dim:#1f6f43; --red:#ff5c57; --amber:#f2b134; --cyan:#46d3f0; --violet:#b98cff;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  --sans:"IBM Plex Sans",ui-sans-serif,system-ui,sans-serif;
+  --serif:"Fraunces","Iowan Old Style",Georgia,serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--ink);color:var(--fg);font-family:var(--sans);overflow:hidden;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:
+    radial-gradient(1200px 700px at 78% -10%, rgba(70,211,240,.10), transparent 60%),
+    radial-gradient(900px 600px at 0% 110%, rgba(185,140,255,.08), transparent 55%),
+    linear-gradient(transparent 0 96%, rgba(255,255,255,.02) 96% 100%) 0 0/100% 34px,
+    linear-gradient(90deg,transparent 0 96%, rgba(255,255,255,.02) 96% 100%) 0 0/34px 100%;}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:100;opacity:.035;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");}
+.deckbar{position:fixed;top:0;left:0;right:0;height:34px;z-index:50;display:flex;align-items:center;gap:14px;padding:0 18px;font-family:var(--mono);font-size:11px;letter-spacing:.06em;color:var(--fg-faint);border-bottom:1px solid var(--line);background:rgba(5,9,13,.6);backdrop-filter:blur(6px)}
+.deckbar .dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green)}
+.deckbar b{color:var(--fg-dim);font-weight:500}.deckbar .spacer{flex:1}
+.counter{position:fixed;top:0;right:0;height:34px;display:flex;align-items:center;padding-right:18px;z-index:51;font-family:var(--mono);font-size:11px;color:var(--fg-dim)}
+.counter i{color:var(--green);font-style:normal}
+.rail{position:fixed;bottom:0;left:0;right:0;height:4px;z-index:50;background:var(--line)}
+.rail>span{display:block;height:100%;background:linear-gradient(90deg,var(--cyan),var(--green));box-shadow:0 0 12px rgba(74,222,128,.5);transition:width .5s cubic-bezier(.2,.8,.2,1)}
+.slide{position:fixed;inset:34px 0 4px 0;z-index:10;display:none;padding:5.2vh 7vw;overflow:auto;flex-direction:column;justify-content:center}
+.slide.active{display:flex;animation:fade .5s ease both}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.slide.active .r{opacity:0;transform:translateY(14px);animation:rise .62s cubic-bezier(.2,.8,.2,1) forwards}
+.slide.active .r:nth-child(1){animation-delay:.06s}.slide.active .r:nth-child(2){animation-delay:.14s}
+.slide.active .r:nth-child(3){animation-delay:.22s}.slide.active .r:nth-child(4){animation-delay:.30s}
+.slide.active .r:nth-child(5){animation-delay:.38s}.slide.active .r:nth-child(6){animation-delay:.46s}
+.slide.active .r:nth-child(7){animation-delay:.54s}.slide.active .r:nth-child(8){animation-delay:.62s}
+@keyframes rise{to{opacity:1;transform:none}}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.24em;text-transform:uppercase;color:var(--cyan);margin-bottom:20px;display:flex;align-items:center;gap:10px}
+.kicker::before{content:"";width:26px;height:1px;background:var(--cyan);display:inline-block}
+.kicker.a{color:var(--amber)}.kicker.a::before{background:var(--amber)}
+h1{font-family:var(--serif);font-weight:900;font-size:clamp(38px,6.2vw,88px);line-height:.98;letter-spacing:-.02em;color:#fff;max-width:18ch}
+h1 em{font-style:italic;color:var(--green);font-weight:400}
+h2{font-family:var(--serif);font-weight:600;font-size:clamp(26px,3.6vw,46px);line-height:1.05;letter-spacing:-.01em;color:#fff;margin-bottom:8px;max-width:24ch}
+h2 em{font-style:italic;color:var(--cyan);font-weight:400}
+.lead{font-size:clamp(16px,1.7vw,22px);line-height:1.5;color:var(--fg-dim);max-width:58ch;margin-top:18px}
+.lead strong{color:var(--fg);font-weight:600}
+p.body{font-size:clamp(14px,1.35vw,17px);line-height:1.6;color:var(--fg-dim);max-width:62ch}
+.blink{display:inline-block;width:.6ch;height:1.05em;background:var(--green);vertical-align:-.16em;margin-left:.15em;animation:bl 1.05s steps(1) infinite;box-shadow:0 0 10px var(--green)}
+@keyframes bl{50%{opacity:0}}
+.chips{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+.chip{font-family:var(--mono);font-size:11px;letter-spacing:.05em;padding:5px 11px;border-radius:100px;border:1px solid var(--line-2);color:var(--fg-dim)}
+.chip.g{color:var(--green);border-color:var(--green-dim);background:rgba(74,222,128,.06)}
+.chip.r{color:var(--red);border-color:#5a2422;background:rgba(255,92,87,.06)}
+.chip.c{color:var(--cyan);border-color:#1d4a57}
+.wide{max-width:1180px;margin:0 auto;width:100%}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:34px;align-items:center}
+.grid2.tight{gap:24px}
+.big{font-family:var(--serif);font-weight:900;font-size:clamp(44px,8vw,120px);line-height:.9;color:#fff;letter-spacing:-.03em}
+.big em{font-style:normal;color:var(--green)}
+.note{font-family:var(--mono);font-size:12px;color:var(--fg-faint);margin-top:14px;letter-spacing:.03em}
+.note b{color:var(--fg-dim);font-weight:500}
+/* code */
+.code{font-family:var(--mono);font-size:clamp(11px,1.05vw,14px);line-height:1.62;
+  background:linear-gradient(180deg,var(--ink-3),var(--ink-2));border:1px solid var(--line);
+  border-radius:10px;overflow:hidden;box-shadow:0 24px 60px -30px rgba(0,0,0,.9)}
+.code .cbar{display:flex;align-items:center;gap:7px;padding:9px 14px;border-bottom:1px solid var(--line);
+  color:var(--fg-faint);font-size:11px;letter-spacing:.05em}
+.code .cbar u{width:9px;height:9px;border-radius:50%;background:#2b3f52;text-decoration:none}
+.code .cbar u.g{background:var(--green)} .code .cbar u.r{background:var(--red)} .code .cbar u.a{background:var(--amber)}
+.code .cbar span{margin-left:auto;color:var(--fg-faint)}
+.code pre{padding:16px 18px;overflow:auto;white-space:pre;color:var(--fg)}
+.code pre .cm{color:var(--fg-faint);font-style:italic}
+.code pre .kw{color:var(--violet)}
+.code pre .g{color:var(--green)}
+.code pre .r{color:var(--red)}
+.code pre .c{color:var(--cyan)}
+.code pre .a{color:var(--amber)}
+.code pre .s{color:#a5d6a7}
+.quote{font-family:var(--serif);font-style:italic;font-size:clamp(20px,2.7vw,36px);line-height:1.26;color:#fff;max-width:25ch;position:relative}
+.quote::before{content:"\201C";position:absolute;left:-.5em;top:-.35em;color:var(--green);opacity:.5;font-size:2em}
+.src{font-family:var(--mono);font-size:12px;color:var(--fg-faint);margin-top:20px;letter-spacing:.04em}
+/* facets table */
+.fac{width:100%;border-collapse:collapse;font-size:clamp(12px,1.12vw,15px)}
+.fac td{padding:9px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+.fac tr td:first-child{font-family:var(--mono);color:var(--cyan);white-space:nowrap;width:34%;font-size:.9em}
+.fac tr td:last-child{color:var(--fg-dim)}
+.fac tr td:last-child b{color:var(--fg);font-weight:600}
+.fac tr:hover td{background:rgba(70,211,240,.04)}
+.fac .cult{color:var(--red)}
+/* cards */
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px;margin-top:26px}
+.card{background:var(--ink-2);border:1px solid var(--line);border-radius:12px;padding:20px}
+.card h3{font-family:var(--mono);font-size:12px;letter-spacing:.06em;color:var(--cyan);text-transform:uppercase;margin-bottom:10px;display:flex;gap:8px;align-items:baseline}
+.card h3 b{color:var(--fg-faint);font-weight:400}
+.card.rnd h3{color:var(--amber)}
+.card p{font-size:14px;line-height:1.5;color:var(--fg-dim)}
+.card code{font-family:var(--mono);color:var(--fg)}
+.res{display:flex;flex-direction:column;gap:12px;font-family:var(--mono);font-size:13px}
+.res a,.res div.ri{display:flex;gap:14px;align-items:baseline;color:var(--fg-dim);text-decoration:none;padding:9px 0;border-bottom:1px solid var(--line)}
+.res .n{color:var(--cyan);width:2.2em;flex:none}
+.res .t{color:var(--fg)}
+.res .d{color:var(--fg-faint);margin-left:auto;text-align:right}
+.hint{position:fixed;bottom:14px;right:16px;z-index:50;font-family:var(--mono);font-size:10px;color:var(--fg-faint);letter-spacing:.08em;opacity:.5}
+/* ============================================================= */
+/* #dgm — SVG diagram kit (pasted from diagram-kit.html)         */
+/* ============================================================= */
+.dgm{width:100%;margin:0 auto}
+.dgm svg{width:100%;height:auto;overflow:visible;display:block}
+.dgm text{font-family:var(--mono);fill:var(--fg)}
+.dgm .lbl{font-family:var(--mono);font-size:11px;fill:var(--fg-dim);letter-spacing:.02em}
+.dgm .lblg{font-family:var(--serif);font-size:15px;fill:#fff}
+.dgm .cap{font-family:var(--mono);font-size:9.5px;fill:var(--fg-faint);letter-spacing:.06em;text-transform:uppercase}
+.dgm .edge{fill:none;stroke:var(--line-2);stroke-width:1.5}
+.dgm .edge-c{stroke:var(--cyan)} .dgm .edge-g{stroke:var(--green)} .dgm .edge-r{stroke:var(--red)} .dgm .edge-a{stroke:var(--amber)}
+.dgm .node{fill:var(--ink-3);stroke:var(--line-2);stroke-width:1.25}
+.dgm .node-c{stroke:var(--cyan)} .dgm .node-g{stroke:var(--green-dim)} .dgm .node-r{stroke:var(--red)} .dgm .node-a{stroke:var(--amber)}
+.dgm .fill-g{fill:var(--green)} .dgm .fill-r{fill:var(--red)} .dgm .fill-c{fill:var(--cyan)} .dgm .fill-a{fill:var(--amber)} .dgm .fill-d{fill:var(--fg-dim)} .dgm .fill-v{fill:var(--violet)}
+.dgm .glow-g{filter:drop-shadow(0 0 6px rgba(74,222,128,.55))}
+.dgm .glow-c{filter:drop-shadow(0 0 6px rgba(70,211,240,.5))}
+.dgm .glow-r{filter:drop-shadow(0 0 6px rgba(255,92,87,.5))}
+.dgm .glow-a{filter:drop-shadow(0 0 6px rgba(242,177,52,.5))}
+.dgm .soft{fill:rgba(70,211,240,.06)} .dgm .soft-g{fill:rgba(74,222,128,.06)} .dgm .soft-r{fill:rgba(255,92,87,.07)} .dgm .soft-a{fill:rgba(242,177,52,.07)}
+.dgm .dash{stroke-dasharray:4 4}
+.dgm .draw{stroke-dasharray:1;stroke-dashoffset:1}
+.slide.active .dgm .draw{animation:dgmDraw 1.05s cubic-bezier(.4,.6,.2,1) forwards}
+@keyframes dgmDraw{to{stroke-dashoffset:0}}
+.dgm .pop{opacity:0}
+.slide.active .dgm .pop{animation:dgmPop .55s cubic-bezier(.2,.8,.2,1) forwards}
+@keyframes dgmPop{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}
+.dgm .pop{transform-box:fill-box;transform-origin:center}
+.slide.active .dgm .flow{animation:dgmFlow 2.4s linear infinite}
+@keyframes dgmFlow{from{offset-distance:0%}to{offset-distance:100%}}
+.slide.active .dgm .pulse{animation:dgmPulse 2.2s ease-in-out infinite}
+@keyframes dgmPulse{0%,100%{opacity:.5}50%{opacity:1}}
+/* ============================================================= */
+</style>
+</head>
+<body>
+<div class="deckbar"><span class="dot"></span><b>lakeshore</b> / presentations / <b>programmable, not dangerous</b><span class="spacer"></span><span>ADR&nbsp;0010 · 0014 · 0002</span></div>
+<div class="counter"><i id="cur">01</i> / <span id="tot">14</span></div>
+<div class="rail"><span id="railfill"></span></div>
+<div class="hint">← → space · f fullscreen</div>
+
+<!-- 1 COVER -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">Series · deck 04</div>
+    <h1 class="r">Programmable, <em>not dangerous.</em><span class="blink"></span></h1>
+    <p class="lead r">Real programmability for users <strong>and</strong> agents — authored TypeScript, live automations — with the <strong>authority</strong> that makes code dangerous stripped by construction. The authored program never touches the DOM, never makes a network call, cannot forge a permission. Power without authority.</p>
+    <div class="chips r" style="margin-top:26px">
+      <span class="chip c">custom UI artifacts · ADR 0010</span>
+      <span class="chip c">cross-app automations · ADR 0014</span>
+      <span class="chip g">spreadsheet-formula safety, component-program power</span>
+    </div>
+  </div>
+</section>
+
+<!-- 2 FIRST PRINCIPLES -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">First principles · what makes code "dangerous"</div>
+    <h2 class="r">Code is dangerous not because it computes, but because it holds <em>authority.</em></h2>
+    <div class="grid2 tight" style="margin-top:22px">
+      <div class="dgm r" style="max-width:520px" aria-label="Compute is inert; authority is the risk">
+        <svg viewBox="0 0 520 250" role="img" aria-label="Pure compute is inert; ambient authority is the whole risk">
+          <!-- compute cell: safe -->
+          <g class="pop"><rect class="node node-g soft-g" x="20" y="30" width="220" height="180" rx="12"/></g>
+          <g class="pop" style="animation-delay:.1s"><text class="lblg" x="130" y="66" text-anchor="middle" style="fill:var(--green)">COMPUTE</text>
+            <text class="cap" x="130" y="86" text-anchor="middle">pure evaluation</text></g>
+          <!-- inner loop glyph -->
+          <g class="pop" style="animation-delay:.25s">
+            <circle cx="130" cy="140" r="34" class="node node-g"/>
+            <path class="edge edge-g draw" pathLength="1" d="M130,110 A30,30 0 1,1 104,126" marker-end="url(#a2)"/>
+            <text class="lbl fill-g" x="130" y="200" text-anchor="middle" style="fill:var(--green)">loops forever = harmless</text>
+          </g>
+          <!-- authority cell: danger -->
+          <g class="pop" style="animation-delay:.2s"><rect class="node node-r soft-r" x="280" y="30" width="220" height="180" rx="12"/></g>
+          <g class="pop" style="animation-delay:.3s"><text class="lblg" x="390" y="66" text-anchor="middle" style="fill:var(--red)">AUTHORITY</text>
+            <text class="cap" x="390" y="86" text-anchor="middle">ambient reach</text></g>
+          <g class="pop" style="animation-delay:.45s">
+            <text class="lbl fill-r" x="390" y="122" text-anchor="middle">DOM · network</text>
+            <text class="lbl fill-r" x="390" y="144" text-anchor="middle">cookies · privileged API</text>
+            <path d="M356,168 l14,14 M370,168 l-14,14" stroke="var(--red)" stroke-width="2"/>
+            <text class="cap" x="390" y="204" text-anchor="middle" style="fill:var(--red)">exfiltrate · mutate · impersonate</text>
+          </g>
+          <defs><marker id="a2" markerWidth="8" markerHeight="8" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" fill="none" stroke="var(--green)" stroke-width="1.4"/></marker></defs>
+        </svg>
+      </div>
+      <div class="r">
+        <div class="quote">A rendered component is not a returned value … with no client-side equivalent of goja's wall-clock kill.
+          <div class="src">— ADR 0002, the adversarial-review finding that reframed everything</div>
+        </div>
+        <p class="note">Strip authority and the compute is safe by construction. The classic mistake is conflating <b>executing user logic</b> with <b>mounting user output</b> — only the second boundary needs the app in control.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 3 THE SPLIT (ADR 0010) -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">The reframe · ADR 0010 supersedes ADR 0002</div>
+    <h2 class="r">Split the conflated problem, and the ceiling rises without reopening the hazard.</h2>
+    <div class="dgm r" style="max-width:900px;margin-top:16px" aria-label="One conflated problem splits into execute-logic and mount-output">
+      <svg viewBox="0 0 900 240" role="img" aria-label="The conflated problem 'run user code' splits into 'execute logic' (safe in a no-authority sandbox) and 'mount output' (app stays in control)">
+        <defs><marker id="sp" markerWidth="9" markerHeight="9" refX="6" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--cyan)" stroke-width="1.4"/></marker></defs>
+        <!-- conflated source -->
+        <g class="pop"><rect class="node node-r" x="20" y="88" width="180" height="64" rx="10"/><text class="lbl fill-r" x="110" y="114" text-anchor="middle">"run user code"</text><text class="cap" x="110" y="134" text-anchor="middle">one conflated problem</text></g>
+        <!-- split edges -->
+        <path class="edge edge-c draw" pathLength="1" d="M200,110 C280,70 320,60 400,60" marker-end="url(#sp)"/>
+        <path class="edge edge-c draw" pathLength="1" style="animation-delay:.2s" d="M200,130 C280,170 320,180 400,180" marker-end="url(#sp)"/>
+        <!-- execute logic branch -->
+        <g class="pop" style="animation-delay:.3s"><rect class="node node-g soft-g" x="400" y="30" width="480" height="62" rx="10"/>
+          <text class="lblg" x="422" y="56" style="fill:var(--green)">execute LOGIC</text>
+          <text class="lbl" x="422" y="78" style="fill:var(--fg-dim)">no-authority sandbox · same safety as a spreadsheet formula</text></g>
+        <!-- mount output branch -->
+        <g class="pop" style="animation-delay:.45s"><rect class="node node-c soft" x="400" y="150" width="480" height="62" rx="10"/>
+          <text class="lblg" x="422" y="176" style="fill:var(--cyan)">mount OUTPUT</text>
+          <text class="lbl" x="422" y="198" style="fill:var(--fg-dim)">app stays in control · host interprets a returned VNode tree</text></g>
+      </svg>
+    </div>
+    <div class="r" style="margin-top:14px;padding:16px 22px;border-left:2px solid var(--green);background:rgba(74,222,128,.05);max-width:80ch">
+      <p style="font-family:var(--serif);font-style:italic;font-size:clamp(16px,1.9vw,23px);color:#fff;line-height:1.32">"Pure composition/presentation logic can run client-side in a no-authority sandbox with the same safety character as a spreadsheet formula; only the DOM boundary needs the app to stay in control."</p>
+      <div class="src" style="color:var(--fg-faint)">— ADR 0010, verbatim</div>
+    </div>
+  </div>
+</section>
+
+<!-- 4 THREE RUNTIMES, ONE CHOKEPOINT (centerpiece) -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">Custom UI artifacts · the mechanism</div>
+    <h2 class="r">Three runtimes, <em>one</em> server-side trust chokepoint.</h2>
+    <div class="dgm r" style="max-width:1060px;margin-top:16px" aria-label="Three runtimes funnel into one server-side effect chokepoint">
+      <svg viewBox="0 0 1060 380" role="img" aria-label="Server goja/coderun, browser QuickJS-in-WASM worker, and main-document app React all funnel through one server-side effect chokepoint of guard, ledger and RLS">
+        <defs><marker id="rt" markerWidth="9" markerHeight="9" refX="6" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--cyan)" stroke-width="1.4"/></marker></defs>
+        <!-- three runtime columns -->
+        <g class="pop"><rect class="node node-g" x="30" y="30" width="300" height="118" rx="12"/>
+          <text class="cap" x="50" y="56" style="fill:var(--green)">1 · SERVER</text>
+          <text class="lblg" x="50" y="82">goja / coderun</text>
+          <text class="lbl" x="50" y="104" style="font-size:10.5px">capability compute — touches data</text>
+          <text class="lbl" x="50" y="122" style="font-size:10.5px">behind guard → ledger → RLS</text></g>
+
+        <g class="pop" style="animation-delay:.12s"><rect class="node node-c" x="380" y="30" width="300" height="118" rx="12"/>
+          <text class="cap" x="400" y="56" style="fill:var(--cyan)">2 · BROWSER WORKER</text>
+          <text class="lblg" x="400" y="82">QuickJS-in-WASM</text>
+          <text class="lbl" x="400" y="104" style="font-size:10.5px">pure init / update / view</text>
+          <text class="lbl fill-r" x="400" y="122" style="font-size:10.5px">NO fetch · NO DOM · NO globals</text></g>
+
+        <g class="pop" style="animation-delay:.24s"><rect class="node node-c" x="730" y="30" width="300" height="118" rx="12"/>
+          <text class="cap" x="750" y="56" style="fill:var(--cyan)">3 · MAIN DOCUMENT</text>
+          <text class="lblg" x="750" y="82">app-owned React</text>
+          <text class="lbl" x="750" y="104" style="font-size:10.5px">interprets the VNode tree</text>
+          <text class="lbl" x="750" y="122" style="font-size:10.5px">owns every confirm dialog</text></g>
+
+        <!-- funnel edges to chokepoint -->
+        <path class="edge edge-c draw" pathLength="1" style="animation-delay:.4s" d="M180,148 C180,220 480,220 530,262" marker-end="url(#rt)"/>
+        <path class="edge edge-c draw" pathLength="1" style="animation-delay:.5s" d="M530,148 V262" marker-end="url(#rt)"/>
+        <path class="edge edge-c draw" pathLength="1" style="animation-delay:.6s" d="M880,148 C880,220 580,220 530,262" marker-end="url(#rt)"/>
+
+        <!-- the ONE chokepoint -->
+        <g class="pop" style="animation-delay:.7s"><rect class="node node-g glow-g" x="330" y="264" width="400" height="72" rx="12"/>
+          <text class="lblg" x="530" y="294" text-anchor="middle" style="fill:var(--green)">ONE server-side effect chokepoint</text>
+          <text class="lbl" x="530" y="318" text-anchor="middle" style="fill:var(--fg-dim)">guard → ledger → RLS · re-resolved every call (ADR 0001)</text></g>
+      </svg>
+    </div>
+    <p class="note r">The shape is <b>The Elm Architecture</b>: UI is a pure function of state; effects are <b>data returned to a runtime</b> that owns execution. Capability-touching compute stays server-side — a restatement of the platform invariant, not an exception.</p>
+  </div>
+</section>
+
+<!-- 5 CODE: THE SANDBOX (money slide A — verbatim real snippet) -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">The security core · no authority by structural absence</div>
+    <h2 class="r">The realm is <em>empty by construction</em> — not scrubbed by policy.</h2>
+    <div class="grid2" style="margin-top:20px">
+      <div class="code r">
+        <div class="cbar"><u class="g"></u><u></u><u></u> artifacts/sandbox/engine.ts <span>moneybox · #1284</span></div>
+<pre><span class="kw">import</span> RELEASE_SYNC <span class="kw">from</span> <span class="s">"@jitl/quickjs-wasmfile-release-sync"</span>;
+<span class="cm">// … quickjs-emscripten: a bare ES2023 engine, NO host bindings.</span>
+
+<span class="kw">private</span> installGlobals(): <span class="c">void</span> {
+  <span class="cm">// The ONLY injected global (besides language built-ins):</span>
+  <span class="cm">// a monotonic clock. No fetch/DOM/timer is added —</span>
+  <span class="cm">// the realm is empty by construction.</span>
+  <span class="kw">const</span> nowFn = <span class="kw">this</span>.ctx.newFunction(<span class="s">"now"</span>, () =&gt;
+    <span class="kw">this</span>.ctx.newNumber(<span class="kw">this</span>.now()));
+  <span class="kw">this</span>.ctx.setProp(<span class="kw">this</span>.ctx.global, <span class="s">"now"</span>, nowFn);
+  nowFn.dispose();
+}
+<span class="kw">this</span>.runtime.setInterruptHandler(() =&gt; {
+  <span class="kw">if</span> (++<span class="kw">this</span>.gas &gt; <span class="kw">this</span>.budgets.maxGas) <span class="kw">return</span> <span class="a">true</span>;  <span class="cm">// gas kill</span>
+  <span class="kw">return</span> <span class="kw">this</span>.now() &gt; <span class="kw">this</span>.deadline;             <span class="cm">// wall-clock kill</span>
+});</pre>
+      </div>
+      <div class="r">
+        <p class="body">No <code style="font-family:var(--mono)">fetch</code>, <code style="font-family:var(--mono)">document</code>, <code style="font-family:var(--mono)">window</code>, or timer is reachable — <strong>not because we removed them, but because a QuickJS context is constructed empty.</strong> "No I/O" is a guarantee, not a policy claim a CSP could get wrong.</p>
+        <p class="body" style="margin-top:12px">The same engine <strong>Figma ships for untrusted plugins.</strong> The WASM boundary contains any memory fault; budgets are enforced by the engine and host, never the program.</p>
+        <div class="chips" style="margin-top:16px"><span class="chip g">maxGas 1M</span><span class="chip g">maxWallMs 250</span><span class="chip g">mem 16 MiB</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 6 EFFECT-AS-DATA SEAM -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">The effect seam · a program can fabricate an effect; the server disbelieves it</div>
+    <h2 class="r">Effects are <em>data</em> — the host executes them, and the server re-resolves the allowlist.</h2>
+    <div class="dgm r" style="max-width:1060px;margin-top:16px" aria-label="view returns a VNode tree of data; the host executes effects; each POSTs to a server that re-resolves the persisted capability allowlist">
+      <svg viewBox="0 0 1060 300" role="img" aria-label="The authored view() returns a VNode tree of pure data; the host (never the program) executes each effect by POSTing to a server endpoint that re-resolves the persisted capability allowlist on every call against a signed session-bound envelope">
+        <defs><marker id="ed" markerWidth="9" markerHeight="9" refX="6" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--cyan)" stroke-width="1.4"/></marker>
+          <marker id="edg" markerWidth="9" markerHeight="9" refX="6" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--green)" stroke-width="1.4"/></marker></defs>
+
+        <!-- authored program -->
+        <g class="pop"><rect class="node node-c" x="20" y="90" width="200" height="90" rx="11"/>
+          <text class="cap" x="120" y="116" text-anchor="middle">authored program</text>
+          <text class="lblg" x="120" y="142" text-anchor="middle">view()</text>
+          <text class="lbl fill-r" x="120" y="164" text-anchor="middle" style="font-size:9.5px">never touches DOM / net</text></g>
+        <!-- returns data -->
+        <path class="edge edge-c draw" pathLength="1" d="M220,135 H320" marker-end="url(#ed)"/>
+        <text class="cap" x="270" y="126" text-anchor="middle">returns</text>
+
+        <!-- VNode tree = data -->
+        <g class="pop" style="animation-delay:.15s"><rect class="node" x="320" y="95" width="180" height="80" rx="10"/>
+          <text class="lbl" x="410" y="122" text-anchor="middle">VNode tree</text>
+          <text class="cap fill-c" x="410" y="142" text-anchor="middle">{effect, args} = DATA</text>
+          <text class="cap" x="410" y="160" text-anchor="middle">inert, client-constructible</text></g>
+
+        <!-- host executes -->
+        <path class="edge edge-c draw" pathLength="1" style="animation-delay:.3s" d="M500,135 H600" marker-end="url(#ed)"/>
+        <g class="pop" style="animation-delay:.35s"><rect class="node node-c" x="600" y="95" width="160" height="80" rx="10"/>
+          <text class="cap" x="680" y="122" text-anchor="middle">host runtime</text>
+          <text class="lbl" x="680" y="146" text-anchor="middle">executes effect</text>
+          <text class="cap" x="680" y="164" text-anchor="middle">POST /effect</text></g>
+
+        <!-- to server chokepoint -->
+        <path class="edge edge-g draw" pathLength="1" style="animation-delay:.5s" d="M760,135 H860" marker-end="url(#edg)"/>
+        <text class="cap" x="810" y="126" text-anchor="middle" style="fill:var(--green)">signed envelope</text>
+        <g class="pop" style="animation-delay:.6s"><rect class="node node-g glow-g" x="860" y="80" width="180" height="110" rx="11"/>
+          <text class="cap" x="950" y="106" text-anchor="middle" style="fill:var(--green)">SERVER</text>
+          <text class="lbl fill-g" x="950" y="130" text-anchor="middle" style="font-size:10.5px">verify session-bound</text>
+          <text class="lbl fill-g" x="950" y="150" text-anchor="middle" style="font-size:10.5px">re-resolve PERSISTED</text>
+          <text class="lbl fill-g" x="950" y="170" text-anchor="middle" style="font-size:10.5px">allowlist · every call</text></g>
+
+        <!-- emphasis band -->
+        <g class="pop" style="animation-delay:.75s"><rect class="soft" x="20" y="220" width="1020" height="50" rx="9" stroke="var(--line)" stroke-width="1"/>
+          <text class="lbl" x="40" y="250" style="fill:var(--fg-dim)">The manifest is <tspan class="fill-c" style="fill:var(--cyan)">never</tspan> a client-side allowlist — a program can hand-forge an effect, so the id is taken only from the verified envelope.</text></g>
+      </svg>
+    </div>
+    <p class="note r"><b>Three caps compose:</b> RLS at the caller's rights, the guard at the caller's rights, the re-resolved manifest at <i>this artifact's</i> rights. The ledger stamps the server-resolved id: "component X acting for Alice" is unforgeable.</p>
+  </div>
+</section>
+
+<!-- 7 FAIL-CLOSED CEL predicate (code — verbatim real snippet) + diagram -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">Cross-app automations · ADR 0014 · fail-closed on the hot path</div>
+    <h2 class="r">A bad rule <em>silences itself</em> — it never breaks the event path.</h2>
+    <div class="grid2" style="margin-top:18px">
+      <div class="code r">
+        <div class="cbar"><u class="g"></u><u></u><u></u> automation/predicate/predicate.go <span>Eval</span></div>
+<pre><span class="cm">// Fail-closed: any eval error, cost-limit abort, ctx</span>
+<span class="cm">// cancellation, or non-bool result → false, never a</span>
+<span class="cm">// panic or an error up the hot path.</span>
+<span class="kw">func</span> (p *Program) <span class="c">Eval</span>(ctx, doc) <span class="c">bool</span> {
+    <span class="kw">if</span> p == <span class="kw">nil</span> { <span class="kw">return</span> <span class="a">true</span> }   <span class="cm">// no predicate</span>
+    val, _, err := p.prg.<span class="c">ContextEval</span>(ctx, …)
+    <span class="kw">if</span> err != <span class="kw">nil</span> { <span class="kw">return</span> <span class="r">false</span> }
+    b, ok := val.Value().(<span class="c">bool</span>)
+    <span class="kw">if</span> !ok  { <span class="kw">return</span> <span class="r">false</span> }
+    <span class="kw">return</span> b
+}
+<span class="cm">// caps: MaxExprSize 2048 · CostLimit 100_000 · cache 1024</span></pre>
+      </div>
+      <div class="dgm r" style="max-width:460px" aria-label="Any eval error, cost-limit, or non-bool result resolves to false">
+        <svg viewBox="0 0 460 320" role="img" aria-label="Every failure mode of predicate evaluation — eval error, cost limit, context cancellation, non-bool result — resolves to false; never a panic and never an error propagated upstream">
+          <defs><marker id="fc" markerWidth="9" markerHeight="9" refX="6" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--red)" stroke-width="1.4"/></marker>
+            <marker id="fcg" markerWidth="9" markerHeight="9" refX="6" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--green)" stroke-width="1.4"/></marker></defs>
+          <!-- failure inputs -->
+          <g class="pop"><rect class="node node-r soft-r" x="20" y="20" width="200" height="34" rx="7"/><text class="lbl fill-r" x="120" y="42" text-anchor="middle" style="font-size:10.5px">eval error</text></g>
+          <g class="pop" style="animation-delay:.1s"><rect class="node node-r soft-r" x="20" y="66" width="200" height="34" rx="7"/><text class="lbl fill-r" x="120" y="88" text-anchor="middle" style="font-size:10.5px">cost-limit abort</text></g>
+          <g class="pop" style="animation-delay:.2s"><rect class="node node-r soft-r" x="20" y="112" width="200" height="34" rx="7"/><text class="lbl fill-r" x="120" y="134" text-anchor="middle" style="font-size:10.5px">ctx cancellation</text></g>
+          <g class="pop" style="animation-delay:.3s"><rect class="node node-r soft-r" x="20" y="158" width="200" height="34" rx="7"/><text class="lbl fill-r" x="120" y="180" text-anchor="middle" style="font-size:10.5px">non-bool result</text></g>
+          <!-- converge -->
+          <path class="edge edge-r draw" pathLength="1" style="animation-delay:.4s" d="M220,37 C290,37 290,150 320,150" marker-end="url(#fc)"/>
+          <path class="edge edge-r draw" pathLength="1" style="animation-delay:.45s" d="M220,83 C280,83 290,150 320,150" marker-end="url(#fc)"/>
+          <path class="edge edge-r draw" pathLength="1" style="animation-delay:.5s" d="M220,129 H320" marker-end="url(#fc)"/>
+          <path class="edge edge-r draw" pathLength="1" style="animation-delay:.55s" d="M220,175 C280,175 290,150 320,150" marker-end="url(#fc)"/>
+          <!-- false sink -->
+          <g class="pop" style="animation-delay:.65s"><rect class="node node-g glow-g" x="320" y="120" width="120" height="60" rx="10"/><text class="lblg" x="380" y="148" text-anchor="middle" style="fill:var(--green)">false</text><text class="cap" x="380" y="166" text-anchor="middle">rule skipped</text></g>
+          <!-- what never happens -->
+          <g class="pop" style="animation-delay:.8s"><rect class="node node-r dash" x="60" y="228" width="340" height="70" rx="10" fill="none"/>
+            <text class="cap" x="230" y="252" text-anchor="middle" style="fill:var(--red)">NEVER</text>
+            <text class="lbl fill-r" x="230" y="274" text-anchor="middle" style="font-size:10.5px">panic</text>
+            <text class="lbl fill-r" x="230" y="292" text-anchor="middle" style="font-size:10.5px">error up the hot path</text></g>
+        </svg>
+      </div>
+    </div>
+    <p class="note r"><code style="font-family:var(--mono)">Compile / Eval / Cache</code> over one declared var <code style="font-family:var(--mono)">event: map(string,dyn)</code>, bool out. cel-go never crosses the API; every app gets event-triggered automations by <b>importing two packages</b>, not forking a service.</p>
+  </div>
+</section>
+
+<!-- 8 AUTOMATIONS: BORN DISABLED (state machine) -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">The authoring trust model · born disabled, gated enable</div>
+    <h2 class="r">A rule is <em>born disabled</em> — create carries no <code style="font-family:var(--mono);font-size:.8em">enabled</code> field.</h2>
+    <div class="dgm r" style="max-width:1000px;margin-top:20px" aria-label="State machine: created (disabled) transitions to enabled only via setAutomationEnabled, a destructive owner/admin op requiring human approval">
+      <svg viewBox="0 0 1000 300" role="img" aria-label="An automation is created in the disabled state with no enabled field on the create op; the only transition to enabled is setAutomationEnabled, which is destructive, restricted to owner or admin, and requires human approval">
+        <defs><marker id="sm" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--amber)" stroke-width="1.5"/></marker></defs>
+
+        <!-- created (disabled) state -->
+        <g class="pop"><circle class="node node-c" cx="150" cy="150" r="80"/>
+          <text class="lblg" x="150" y="140" text-anchor="middle">created</text>
+          <text class="lblg" x="150" y="164" text-anchor="middle" style="fill:var(--fg-dim);font-size:13px">(disabled)</text>
+          <text class="cap" x="150" y="252" text-anchor="middle">createAutomation · no enabled field</text></g>
+
+        <!-- transition arrow -->
+        <path class="edge edge-a draw glow-a" pathLength="1" style="animation-delay:.3s" d="M232,150 H700" marker-end="url(#sm)"/>
+
+        <!-- gate label stack on the transition -->
+        <g class="pop" style="animation-delay:.45s">
+          <rect class="node node-a soft-a" x="330" y="72" width="270" height="60" rx="9"/>
+          <text class="lbl fill-a" x="465" y="96" text-anchor="middle" style="fill:var(--amber)">setAutomationEnabled</text>
+          <text class="cap" x="465" y="116" text-anchor="middle">the gate is a SEPARATE op</text></g>
+        <g class="pop" style="animation-delay:.6s">
+          <text class="cap fill-a" x="465" y="176" text-anchor="middle" style="fill:var(--amber)">destructive:true</text>
+          <text class="cap" x="465" y="196" text-anchor="middle">[ owner · admin ] only</text>
+          <text class="cap" x="465" y="216" text-anchor="middle">human approval before enable</text></g>
+
+        <!-- enabled state -->
+        <g class="pop" style="animation-delay:.7s"><circle class="node node-g glow-g" cx="820" cy="150" r="80"/>
+          <text class="lblg" x="820" y="156" text-anchor="middle" style="fill:var(--green)">enabled</text>
+          <text class="cap" x="820" y="252" text-anchor="middle">now matches live events</text></g>
+      </svg>
+    </div>
+    <p class="note r"><b>Enable requires a fresh, content-hashed draft token.</b> Editing after a backtest invalidates it (<code style="font-family:var(--mono)">ErrTokenMismatch</code>) — you cannot arm a rule that wasn't backtested in its <i>saved</i> form. That is what makes backtest-before-enable <b>structural</b>, not a convention.</p>
+  </div>
+</section>
+
+<!-- 9 THE AGENT AUTHORING LOOP (pipeline with loop arrow) -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">The agent authoring loop · machine-actionable at every step</div>
+    <h2 class="r">Every step hands the agent structured feedback; the last step is <em>human-gated.</em></h2>
+    <div class="dgm r" style="max-width:1080px;margin-top:22px" aria-label="Authoring pipeline: catalog grounding, draft CEL, celIssues loop, backtest that never runs rule code, then a human-approved enable">
+      <svg viewBox="0 0 1080 250" role="img" aria-label="The agent authoring pipeline: getAppEventCatalog grounds the draft, the agent drafts CEL, celIssues returns line and column errors it loops on, backtestAutomation previews safely and never runs rule code, and setAutomationEnabled requires human approval">
+        <defs><marker id="lp" markerWidth="9" markerHeight="9" refX="6" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--cyan)" stroke-width="1.4"/></marker>
+          <marker id="lpa" markerWidth="9" markerHeight="9" refX="6" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--amber)" stroke-width="1.4"/></marker></defs>
+
+        <!-- stage 1 -->
+        <g class="pop"><rect class="node node-c" x="10" y="90" width="185" height="66" rx="10"/><text class="lbl fill-c" x="102" y="118" text-anchor="middle" style="font-size:10.5px">getAppEventCatalog</text><text class="cap" x="102" y="138" text-anchor="middle">grounding · real samples</text></g>
+        <path class="edge edge-c draw" pathLength="1" d="M195,123 H235" marker-end="url(#lp)"/>
+        <!-- stage 2 -->
+        <g class="pop" style="animation-delay:.12s"><rect class="node" x="235" y="90" width="150" height="66" rx="10"/><text class="lbl" x="310" y="118" text-anchor="middle" style="font-size:10.5px">draft CEL</text><text class="cap" x="310" y="138" text-anchor="middle">+ action</text></g>
+        <path class="edge edge-c draw" pathLength="1" style="animation-delay:.2s" d="M385,123 H425" marker-end="url(#lp)"/>
+        <!-- stage 3 with loop -->
+        <g class="pop" style="animation-delay:.24s"><rect class="node node-c" x="425" y="90" width="160" height="66" rx="10"/><text class="lbl fill-c" x="505" y="118" text-anchor="middle" style="font-size:10.5px">celIssues</text><text class="cap" x="505" y="138" text-anchor="middle">line/col errors</text></g>
+        <!-- loop arrow back from celIssues to draft -->
+        <path class="edge edge-c dash draw" pathLength="1" style="animation-delay:.4s" d="M505,90 C505,44 310,44 310,88" marker-end="url(#lp)"/>
+        <text class="cap fill-c" x="408" y="38" text-anchor="middle" style="fill:var(--cyan)">iterate until clean</text>
+
+        <path class="edge edge-c draw" pathLength="1" style="animation-delay:.3s" d="M585,123 H625" marker-end="url(#lp)"/>
+        <!-- stage 4 -->
+        <g class="pop" style="animation-delay:.34s"><rect class="node node-c" x="625" y="90" width="185" height="66" rx="10"/><text class="lbl fill-c" x="717" y="114" text-anchor="middle" style="font-size:10.5px">backtestAutomation</text><text class="cap fill-r" x="717" y="134" text-anchor="middle" style="fill:var(--red)">NEVER runs rule code</text></g>
+        <path class="edge edge-a draw glow-a" pathLength="1" style="animation-delay:.42s" d="M810,123 H860" marker-end="url(#lpa)"/>
+        <!-- stage 5: gated enable -->
+        <g class="pop" style="animation-delay:.5s"><rect class="node node-a glow-a soft-a" x="860" y="86" width="210" height="74" rx="10"/><text class="lbl fill-a" x="965" y="114" text-anchor="middle" style="fill:var(--amber);font-size:10.5px">setAutomationEnabled</text><text class="cap" x="965" y="136" text-anchor="middle" style="fill:var(--amber)">RequireApproval</text><text class="cap" x="965" y="152" text-anchor="middle">human confirm</text></g>
+      </svg>
+    </div>
+    <p class="note r">For an agent, <code style="font-family:var(--mono)">NewAnnotationGuard</code> forces <code style="font-family:var(--mono)">RequireApproval</code> at the capability layer — human confirm before the side effect. Backtest reads only; it evaluates the <b>predicate</b>, never the action.</p>
+  </div>
+</section>
+
+<!-- 10 DESIGNER TIER (real code — third snippet kept for the facet; but rules say keep 2. Convert to diagram-led) -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">The designer tier · trusted authors, real TSX</div>
+    <h2 class="r">When authored code <em>must</em> render, containment moves to an opaque-origin frame.</h2>
+    <div class="dgm r" style="max-width:1000px;margin-top:18px" aria-label="A designer-tier widget runs real JS in an opaque-origin iframe with connect-src none, bridged only by a MessagePort, killable by unmounting">
+      <svg viewBox="0 0 1000 290" role="img" aria-label="The designer tier runs real JS on the frame's own thread inside an iframe with sandbox allow-scripts only and connect-src none, so network and cookies are structurally denied; the only bridge is a MessagePort carrying a per-widget token, and a wedged frame is killed by unmounting its element">
+        <defs><marker id="dt" markerWidth="9" markerHeight="9" refX="6" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--cyan)" stroke-width="1.4"/></marker></defs>
+        <!-- host doc -->
+        <g class="pop"><rect class="node node-g" x="20" y="60" width="220" height="150" rx="12"/>
+          <text class="cap" x="130" y="90" text-anchor="middle" style="fill:var(--green)">HOST DOCUMENT</text>
+          <text class="lbl" x="130" y="118" text-anchor="middle">app owns render</text>
+          <text class="lbl" x="130" y="140" text-anchor="middle">mints per-widget token</text>
+          <text class="lbl fill-g" x="130" y="180" text-anchor="middle" style="font-size:10px">kill = unmount element</text></g>
+
+        <!-- MessagePort bridge -->
+        <path class="edge edge-c draw" pathLength="1" style="animation-delay:.3s" d="M240,120 H400" marker-end="url(#dt)"/>
+        <path class="edge edge-c draw" pathLength="1" style="animation-delay:.35s" d="M400,160 H240" marker-end="url(#dt)"/>
+        <text class="cap fill-c" x="320" y="112" text-anchor="middle" style="fill:var(--cyan)">MessagePort only</text>
+        <text class="cap" x="320" y="182" text-anchor="middle">token-gated frames</text>
+
+        <!-- opaque iframe -->
+        <g class="pop" style="animation-delay:.4s"><rect class="node node-r" x="400" y="40" width="360" height="200" rx="12"/>
+          <text class="cap" x="580" y="72" text-anchor="middle" style="fill:var(--red)">OPAQUE-ORIGIN IFRAME</text>
+          <text class="lbl" x="580" y="102" text-anchor="middle">real JS · own thread</text>
+          <text class="lbl fill-r" x="580" y="132" text-anchor="middle" style="font-size:10.5px">sandbox="allow-scripts"</text>
+          <text class="cap fill-r" x="580" y="150" text-anchor="middle" style="fill:var(--red)">never allow-same-origin</text>
+          <text class="lbl fill-r" x="580" y="180" text-anchor="middle" style="font-size:10.5px">no cookies · no parent DOM</text></g>
+
+        <!-- network denied -->
+        <g class="pop" style="animation-delay:.6s"><rect class="node node-r soft-r" x="800" y="100" width="180" height="80" rx="11"/>
+          <text class="lbl fill-r" x="890" y="132" text-anchor="middle" style="font-size:10.5px">connect-src 'none'</text>
+          <path d="M865,150 l14,14 M879,150 l-14,14" stroke="var(--red)" stroke-width="2"/>
+          <text class="cap" x="890" y="200" text-anchor="middle" style="fill:var(--red)">network denied</text></g>
+        <path class="edge edge-r dash draw" pathLength="1" style="animation-delay:.55s" d="M760,140 H800"/>
+      </svg>
+    </div>
+    <p class="note r"><b>Chat is the authoring surface</b> — the assistant writes TSX via agent tools and previews it as an in-chat card using the <i>real</i> runtime. Effects still ride the <b>same</b> server endpoint; the designer tier gets no shortcut. A wedged frame that stops heartbeating is killed by unmounting it — the thread can't veto the parent removing its element.</p>
+  </div>
+</section>
+
+<!-- 11 RENDERER SAFETY (DOM boundary) -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">The DOM boundary · the host stays in control</div>
+    <h2 class="r">No author value reaches a <em>CSS sink.</em> Colors are fixed token <em>indices.</em></h2>
+    <div class="dgm r" style="max-width:1000px;margin-top:18px" aria-label="The authored tree passes through sanitizeTree — style-bearing props dropped, size/depth/bytes capped — before React interprets it against a fixed token vocabulary">
+      <svg viewBox="0 0 1000 260" role="img" aria-label="An authored VNode tree passes sanitizeTree, which drops unknown node types and any style or CSS-bearing prop and caps the tree at 500 nodes, depth 32, and 128 KiB, before app-owned React interprets it; colors are drawn from a fixed token set by index, so author input never reaches a CSS sink">
+        <defs><marker id="rn" markerWidth="9" markerHeight="9" refX="6" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--cyan)" stroke-width="1.4"/></marker></defs>
+        <!-- authored tree -->
+        <g class="pop"><rect class="node node-c" x="20" y="90" width="170" height="80" rx="10"/>
+          <text class="cap" x="105" y="116" text-anchor="middle">authored tree</text>
+          <text class="lbl fill-r" x="105" y="140" text-anchor="middle" style="font-size:9.5px">may carry style/className</text>
+          <text class="cap fill-r" x="105" y="158" text-anchor="middle" style="fill:var(--red)">untrusted</text></g>
+        <path class="edge edge-c draw" pathLength="1" d="M190,130 H255" marker-end="url(#rn)"/>
+        <!-- sanitizeTree -->
+        <g class="pop" style="animation-delay:.2s"><rect class="node node-a glow-a" x="255" y="80" width="230" height="100" rx="11"/>
+          <text class="lbl fill-a" x="370" y="106" text-anchor="middle" style="fill:var(--amber)">sanitizeTree</text>
+          <text class="cap" x="370" y="128" text-anchor="middle">drops unknown nodes</text>
+          <text class="cap" x="370" y="146" text-anchor="middle">drops style / CSS props</text>
+          <text class="cap" x="370" y="166" text-anchor="middle">caps 500 · d32 · 128 KiB</text></g>
+        <path class="edge edge-g draw" pathLength="1" style="animation-delay:.4s" d="M485,130 H560" marker-end="url(#rn)"/>
+        <!-- React interprets -->
+        <g class="pop" style="animation-delay:.5s"><rect class="node node-g glow-g" x="560" y="90" width="200" height="80" rx="10"/>
+          <text class="cap" x="660" y="116" text-anchor="middle" style="fill:var(--green)">app-owned React</text>
+          <text class="lbl" x="660" y="140" text-anchor="middle" style="font-size:10.5px">interprets vocabulary</text>
+          <text class="cap" x="660" y="158" text-anchor="middle">host draws</text></g>
+        <!-- token index sink -->
+        <path class="edge edge-g draw" pathLength="1" style="animation-delay:.6s" d="M760,130 H830" marker-end="url(#rn)"/>
+        <g class="pop" style="animation-delay:.7s"><rect class="node node-g soft-g" x="830" y="90" width="150" height="80" rx="10"/>
+          <text class="cap" x="905" y="116" text-anchor="middle" style="fill:var(--green)">chartColor(i)</text>
+          <text class="lbl" x="905" y="140" text-anchor="middle" style="font-size:10px">fixed token BY INDEX</text>
+          <text class="cap" x="905" y="158" text-anchor="middle">no color prop exists</text></g>
+      </svg>
+    </div>
+    <p class="note r"><code style="font-family:var(--mono)">TREE_CAPS = { maxNodes 500, maxDepth 32, maxBytes 128·1024 }</code>. A program cannot suppress a failure by ignoring <code style="font-family:var(--mono)">ok:false</code> — every failure state is host-owned and visually distinct.</p>
+  </div>
+</section>
+
+<!-- 12 FACET slide (kept) -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">One facet of Correct by Construction · a cultural rule → a structural counter</div>
+    <h2 class="r">The pattern of the whole series: replace a <em>norm</em> with a <em>mechanism.</em></h2>
+    <table class="fac r" style="margin-top:18px">
+      <tr><td style="color:var(--fg-faint)!important">FACET</td><td><span class="cult">the cultural rule</span> &nbsp;→&nbsp; <b>the structural counter</b></td></tr>
+      <tr><td>User code is dangerous</td><td><span class="cult">"don't let user code reach the DOM/network"</span> → the realm is <b>empty by construction</b>; effects are data the host executes</td></tr>
+      <tr><td>Forged permissions</td><td><span class="cult">"trust the artifact's declared capabilities"</span> → the manifest is <b>re-resolved server-side</b> from a signed envelope every call</td></tr>
+      <tr><td>Automations born hot</td><td><span class="cult">"get approval before enabling"</span> → <b>born disabled</b>; enable needs a content-hashed draft token + RequireApproval</td></tr>
+      <tr><td>Preview ran the code</td><td><span class="cult">"a dry-run should be safe"</span> → backtest <b>never executes rule code</b> — it evaluates the predicate only</td></tr>
+    </table>
+    <p class="note r">The platform owns everything <i>inside</i> the match decision. Rule tables, triggers, buses, and publisher authn stay app-side — the fork count only goes down.</p>
+  </div>
+</section>
+
+<!-- 13 INSPIRATIONS + FUTURE R&D (kept) -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">Inspirations · standing on prior art</div>
+    <div class="grid2" style="margin-top:8px;align-items:start">
+      <div class="r">
+        <div class="chips" style="flex-direction:column;align-items:flex-start;gap:12px">
+          <span class="chip g" style="white-space:normal;line-height:1.5;text-align:left">Spreadsheet-formula safety — expressive compute, zero ambient authority. The north star for the user tier.</span>
+          <span class="chip c" style="white-space:normal;line-height:1.5;text-align:left">Capability-based security / least authority — a program holds only what it is explicitly handed.</span>
+          <span class="chip c" style="white-space:normal;line-height:1.5;text-align:left">Figma's plugin sandbox — QuickJS-in-WASM for untrusted third-party code; the same structural no-I/O.</span>
+          <span class="chip c" style="white-space:normal;line-height:1.5;text-align:left">The Elm Architecture — init/update/view, effects as data returned to a runtime. The artifact shape exactly.</span>
+          <span class="chip c" style="white-space:normal;line-height:1.5;text-align:left">goja & QuickJS · CEL — a total, side-effect-free, sandboxable predicate language.</span>
+          <span class="chip c" style="white-space:normal;line-height:1.5;text-align:left">iframe sandbox + CSP · VNode interpretation — isolation primitives + interpreting a tree, not mounting raw code.</span>
+        </div>
+      </div>
+      <div class="r">
+        <div class="kicker a" style="margin-top:2px">Future R&amp;D · where this goes next</div>
+        <div class="cards" style="grid-template-columns:1fr;gap:12px;margin-top:12px">
+          <div class="card rnd"><h3>① Action / automation / sharing kinds</h3><p>v1.1: composite confirm-on-click mutations, unattended scheduled bodies, org-sharing with a pinned-principal re-check on publish.</p></div>
+          <div class="card rnd"><h3>② Artifact marketplace + capability-diff review</h3><p>Share artifacts across users with a reviewable diff of exactly which capabilities each requests.</p></div>
+          <div class="card rnd"><h3>③ NL → CEL, auto-backtested</h3><p>Agent-authored automations that suggest CEL from natural language and auto-run the safe backtest before proposing enable.</p></div>
+          <div class="card rnd"><h3>④ A proof of no ambient authority</h3><p>Formal verification that the QuickJS realm exposes no reachable I/O — raising "empty by construction" from argument to theorem.</p></div>
+          <div class="card rnd"><h3>⑤ Cross-app automation chains</h3><p>An event in one app → automation → an action in another over a scoped MCP call — the ADR 0001 forward decision, realized.</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 14 CLOSE / COLOPHON (kept) -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">Colophon · sources &amp; further reading</div>
+    <h2 class="r" style="margin-bottom:24px">Read the primary sources.</h2>
+    <div class="res r">
+      <div class="ri"><span class="n">01</span><span class="t">ADR 0010 — UI customization = TEA artifact programs over the capability surface</span><span class="d">docs/adr/0010 · Accepted 2026-07-04</span></div>
+      <div class="ri"><span class="n">02</span><span class="t">ADR 0002 — UI customization (the superseded hybrid; its review reframed the problem)</span><span class="d">docs/adr/0002</span></div>
+      <div class="ri"><span class="n">03</span><span class="t">ADR 0014 — Cross-app automations substrate: app-events, CEL predicates, catalog, backtest</span><span class="d">docs/adr/0014 · Proposed 2026-07-04</span></div>
+      <div class="ri"><span class="n">04</span><span class="t">The sandbox &amp; renderer, in code</span><span class="d">apps/moneybox/frontend/src/artifacts/{sandbox,renderer,vocab,iframe}</span></div>
+      <div class="ri"><span class="n">05</span><span class="t">predicate · appevents · authoring, in code</span><span class="d">platform/ai/automation/{predicate,appevents,authoring}</span></div>
+      <div class="ri"><span class="n">06</span><span class="t">Figma plugin sandbox · Google CEL spec · The Elm Architecture</span><span class="d">figma engineering · cel-spec · guide.elm-lang.org</span></div>
+    </div>
+    <p class="lead r" style="margin-top:30px">Real programmability for users and agents — with the authority that makes code dangerous stripped by <strong>construction</strong>, not by policy. Power, no authority.<span class="blink"></span></p>
+  </div>
+</section>
+
+<script>
+const slides=[...document.querySelectorAll('.slide')];let i=0;const tot=slides.length;
+document.getElementById('tot').textContent=String(tot).padStart(2,'0');
+function show(n){i=Math.max(0,Math.min(tot-1,n));slides.forEach((s,k)=>s.classList.toggle('active',k===i));
+  document.getElementById('cur').textContent=String(i+1).padStart(2,'0');
+  document.getElementById('railfill').style.width=((i+1)/tot*100)+'%';location.hash=i+1;}
+function next(){show(i+1)}function prev(){show(i-1)}
+addEventListener('keydown',e=>{
+  if(['ArrowRight','ArrowDown',' ','PageDown'].includes(e.key)){e.preventDefault();next()}
+  else if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key)){e.preventDefault();prev()}
+  else if(e.key==='Home'){show(0)}else if(e.key==='End'){show(tot-1)}
+  else if(e.key==='f'){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}});
+addEventListener('click',e=>{if(e.target.closest('a'))return;e.clientX<innerWidth*0.28?prev():next()});
+show((parseInt(location.hash.slice(1))||1)-1);
+</script>
+</body>
+</html>

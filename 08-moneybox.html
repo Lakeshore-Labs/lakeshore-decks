@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moneybox — the proving ground · Lakeshore</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,900&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#05090d; --ink-2:#0a1017; --ink-3:#111a24; --line:#1c2a37; --line-2:#2b3f52;
+  --fg:#d7e2ea; --fg-dim:#8ea3b4; --fg-faint:#52697c;
+  --green:#4ade80; --green-dim:#1f6f43; --red:#ff5c57; --amber:#f2b134; --cyan:#46d3f0; --violet:#b98cff;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  --sans:"IBM Plex Sans",ui-sans-serif,system-ui,sans-serif;
+  --serif:"Fraunces","Iowan Old Style",Georgia,serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--ink);color:var(--fg);font-family:var(--sans);overflow:hidden;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:
+    radial-gradient(1200px 700px at 78% -10%, rgba(70,211,240,.10), transparent 60%),
+    radial-gradient(900px 600px at 0% 110%, rgba(185,140,255,.08), transparent 55%),
+    linear-gradient(transparent 0 96%, rgba(255,255,255,.02) 96% 100%) 0 0/100% 34px,
+    linear-gradient(90deg,transparent 0 96%, rgba(255,255,255,.02) 96% 100%) 0 0/34px 100%;}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:100;opacity:.035;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");}
+.deckbar{position:fixed;top:0;left:0;right:0;height:34px;z-index:50;display:flex;align-items:center;gap:14px;padding:0 18px;font-family:var(--mono);font-size:11px;letter-spacing:.06em;color:var(--fg-faint);border-bottom:1px solid var(--line);background:rgba(5,9,13,.6);backdrop-filter:blur(6px)}
+.deckbar .dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green)}
+.deckbar b{color:var(--fg-dim);font-weight:500}.deckbar .spacer{flex:1}
+.counter{position:fixed;top:0;right:0;height:34px;display:flex;align-items:center;padding-right:18px;z-index:51;font-family:var(--mono);font-size:11px;color:var(--fg-dim)}
+.counter i{color:var(--green);font-style:normal}
+.rail{position:fixed;bottom:0;left:0;right:0;height:4px;z-index:50;background:var(--line)}
+.rail>span{display:block;height:100%;background:linear-gradient(90deg,var(--cyan),var(--green));box-shadow:0 0 12px rgba(74,222,128,.5);transition:width .5s cubic-bezier(.2,.8,.2,1)}
+.slide{position:fixed;inset:34px 0 4px 0;z-index:10;display:none;padding:5.2vh 7vw;overflow:auto;flex-direction:column;justify-content:center}
+.slide.active{display:flex;animation:fade .5s ease both}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.slide.active .r{opacity:0;transform:translateY(14px);animation:rise .62s cubic-bezier(.2,.8,.2,1) forwards}
+.slide.active .r:nth-child(1){animation-delay:.06s}.slide.active .r:nth-child(2){animation-delay:.14s}
+.slide.active .r:nth-child(3){animation-delay:.22s}.slide.active .r:nth-child(4){animation-delay:.30s}
+.slide.active .r:nth-child(5){animation-delay:.38s}.slide.active .r:nth-child(6){animation-delay:.46s}
+.slide.active .r:nth-child(7){animation-delay:.54s}.slide.active .r:nth-child(8){animation-delay:.62s}
+@keyframes rise{to{opacity:1;transform:none}}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.24em;text-transform:uppercase;color:var(--cyan);margin-bottom:20px;display:flex;align-items:center;gap:10px}
+.kicker::before{content:"";width:26px;height:1px;background:var(--cyan);display:inline-block}
+.kicker.a{color:var(--amber)}.kicker.a::before{background:var(--amber)}
+h1{font-family:var(--serif);font-weight:900;font-size:clamp(38px,6.2vw,88px);line-height:.98;letter-spacing:-.02em;color:#fff;max-width:18ch}
+h1 em{font-style:italic;color:var(--green);font-weight:400}
+h2{font-family:var(--serif);font-weight:600;font-size:clamp(24px,3.4vw,44px);line-height:1.05;letter-spacing:-.01em;color:#fff;margin-bottom:8px;max-width:24ch}
+h2 em{font-style:italic;color:var(--cyan);font-weight:400}
+.lead{font-size:clamp(15px,1.6vw,21px);line-height:1.5;color:var(--fg-dim);max-width:58ch;margin-top:16px}
+.lead strong{color:var(--fg);font-weight:600}
+p.body{font-size:clamp(13px,1.3vw,16px);line-height:1.55;color:var(--fg-dim);max-width:62ch}
+.blink{display:inline-block;width:.6ch;height:1.05em;background:var(--green);vertical-align:-.16em;margin-left:.15em;animation:bl 1.05s steps(1) infinite;box-shadow:0 0 10px var(--green)}
+@keyframes bl{50%{opacity:0}}
+.code{font-family:var(--mono);font-size:clamp(11px,1.02vw,13.5px);line-height:1.6;
+  background:linear-gradient(180deg,var(--ink-3),var(--ink-2));border:1px solid var(--line);
+  border-radius:10px;overflow:hidden;box-shadow:0 24px 60px -30px rgba(0,0,0,.9)}
+.code .cbar{display:flex;align-items:center;gap:7px;padding:9px 14px;border-bottom:1px solid var(--line);color:var(--fg-faint);font-size:11px;letter-spacing:.05em}
+.code .cbar u{width:9px;height:9px;border-radius:50%;background:#2b3f52;text-decoration:none}
+.code .cbar u.g{background:var(--green)} .code .cbar u.r{background:var(--red)} .code .cbar u.a{background:var(--amber)}
+.code .cbar span{margin-left:auto;color:var(--fg-faint)}
+.code pre{padding:14px 16px;overflow:auto;white-space:pre;color:var(--fg)}
+.code pre .cm{color:var(--fg-faint);font-style:italic}
+.code pre .kw{color:var(--violet)}
+.code pre .g{color:var(--green)}
+.code pre .r{color:var(--red)}
+.code pre .c{color:var(--cyan)}
+.code pre .a{color:var(--amber)}
+.code pre .s{color:#a5d6a7}
+.chips{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+.chip{font-family:var(--mono);font-size:11px;letter-spacing:.05em;padding:5px 11px;border-radius:100px;border:1px solid var(--line-2);color:var(--fg-dim)}
+.chip.g{color:var(--green);border-color:var(--green-dim);background:rgba(74,222,128,.06)}
+.chip.r{color:var(--red);border-color:#5a2422;background:rgba(255,92,87,.06)}
+.chip.c{color:var(--cyan);border-color:#1d4a57}
+.wide{max-width:1180px;margin:0 auto;width:100%}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:34px;align-items:center}
+.grid2.tight{gap:24px}
+ul.ticks{list-style:none;display:flex;flex-direction:column;gap:11px;margin-top:8px}
+ul.ticks li{font-size:clamp(13px,1.35vw,16px);line-height:1.48;color:var(--fg-dim);padding-left:26px;position:relative;max-width:60ch}
+ul.ticks li::before{content:"›";position:absolute;left:6px;color:var(--green);font-family:var(--mono)}
+ul.ticks li b{color:var(--fg);font-weight:600}
+ul.ticks.rt li::before{content:"✗";color:var(--red)}
+.big{font-family:var(--serif);font-weight:900;font-size:clamp(44px,8vw,120px);line-height:.9;color:#fff;letter-spacing:-.03em}
+.big em{font-style:normal;color:var(--green)}
+.arrow{color:var(--cyan);margin:0 .35em;font-family:var(--mono)}
+.note{font-family:var(--mono);font-size:12px;color:var(--fg-faint);margin-top:14px;letter-spacing:.03em}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px;margin-top:22px}
+.card{background:var(--ink-2);border:1px solid var(--line);border-radius:12px;padding:18px}
+.card h3{font-family:var(--mono);font-size:12px;letter-spacing:.06em;color:var(--cyan);text-transform:uppercase;margin-bottom:9px;display:flex;gap:8px;align-items:baseline}
+.card h3 b{color:var(--fg-faint);font-weight:400}
+.card.rnd h3{color:var(--amber)}
+.card p{font-size:13.5px;line-height:1.48;color:var(--fg-dim)}
+.card code{font-family:var(--mono);color:var(--fg)}
+.quote{font-family:var(--serif);font-style:italic;font-size:clamp(18px,2.4vw,32px);line-height:1.28;color:#fff;max-width:26ch;position:relative}
+.quote::before{content:"\201C";position:absolute;left:-.5em;top:-.35em;color:var(--green);opacity:.5;font-size:2em}
+.src{font-family:var(--mono);font-size:12px;color:var(--fg-faint);margin-top:18px;letter-spacing:.04em}
+.hint{position:fixed;bottom:14px;right:16px;z-index:50;font-family:var(--mono);font-size:10px;color:var(--fg-faint);letter-spacing:.08em;opacity:.5}
+.res{display:flex;flex-direction:column;gap:10px;font-family:var(--mono);font-size:13px}
+.res a,.res div.ri{display:flex;gap:14px;align-items:baseline;color:var(--fg-dim);text-decoration:none;padding:8px 0;border-bottom:1px solid var(--line)}
+.res .n{color:var(--cyan);width:2.2em;flex:none}
+.res .t{color:var(--fg)}
+.res .d{color:var(--fg-faint);margin-left:auto;text-align:right}
+
+/* ============================================================= */
+/* #dgm — SVG diagram kit                                        */
+/* ============================================================= */
+.dgm{width:100%;margin:0 auto}
+.dgm svg{width:100%;height:auto;overflow:visible;display:block}
+.dgm text{font-family:var(--mono);fill:var(--fg)}
+.dgm .lbl{font-family:var(--mono);font-size:11px;fill:var(--fg-dim);letter-spacing:.02em}
+.dgm .lblg{font-family:var(--serif);font-size:15px;fill:#fff}
+.dgm .cap{font-family:var(--mono);font-size:9.5px;fill:var(--fg-faint);letter-spacing:.06em;text-transform:uppercase}
+.dgm .edge{fill:none;stroke:var(--line-2);stroke-width:1.5}
+.dgm .edge-c{stroke:var(--cyan)} .dgm .edge-g{stroke:var(--green)} .dgm .edge-r{stroke:var(--red)} .dgm .edge-a{stroke:var(--amber)}
+.dgm .node{fill:var(--ink-3);stroke:var(--line-2);stroke-width:1.25}
+.dgm .node-c{stroke:var(--cyan)} .dgm .node-g{stroke:var(--green-dim)} .dgm .node-r{stroke:var(--red)} .dgm .node-a{stroke:var(--amber)}
+.dgm .fill-g{fill:var(--green)} .dgm .fill-r{fill:var(--red)} .dgm .fill-c{fill:var(--cyan)} .dgm .fill-a{fill:var(--amber)} .dgm .fill-d{fill:var(--fg-dim)}
+.dgm .glow-g{filter:drop-shadow(0 0 6px rgba(74,222,128,.55))}
+.dgm .glow-c{filter:drop-shadow(0 0 6px rgba(70,211,240,.5))}
+.dgm .glow-r{filter:drop-shadow(0 0 6px rgba(255,92,87,.5))}
+.dgm .soft{fill:rgba(70,211,240,.06)} .dgm .soft-g{fill:rgba(74,222,128,.06)} .dgm .soft-r{fill:rgba(255,92,87,.07)} .dgm .soft-a{fill:rgba(242,177,52,.07)}
+.dgm .dash{stroke-dasharray:4 4}
+.dgm .draw{stroke-dasharray:1;stroke-dashoffset:1}
+.slide.active .dgm .draw{animation:dgmDraw 1.05s cubic-bezier(.4,.6,.2,1) forwards}
+@keyframes dgmDraw{to{stroke-dashoffset:0}}
+.dgm .pop{opacity:0}
+.slide.active .dgm .pop{animation:dgmPop .55s cubic-bezier(.2,.8,.2,1) forwards}
+@keyframes dgmPop{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}
+.dgm .pop{transform-box:fill-box;transform-origin:center}
+.slide.active .dgm .flow{animation:dgmFlow 2.4s linear infinite}
+@keyframes dgmFlow{from{offset-distance:0%}to{offset-distance:100%}}
+.slide.active .dgm .pulse{animation:dgmPulse 2.2s ease-in-out infinite}
+@keyframes dgmPulse{0%,100%{opacity:.5}50%{opacity:1}}
+/* ============================================================= */
+</style>
+</head>
+<body>
+<div class="deckbar"><span class="dot"></span><b>lakeshore</b> / presentations / <b>08 · moneybox — the proving ground</b><span class="spacer"></span><span>ADR 0004 · 0010 · 0012 · 0014 · 0017</span></div>
+<div class="counter"><i id="cur">01</i> / <span id="tot">14</span></div>
+<div class="rail"><span id="railfill"></span></div>
+<div class="hint">← → space · f fullscreen</div>
+
+<!-- 1 COVER -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">Deck 08 · the substrate meets real user data</div>
+    <h1 class="r">Moneybox is the <em>proving ground.</em><span class="blink"></span></h1>
+    <p class="lead r">A personal-finance app over Plaid — six real households, Plaid running in <strong>SANDBOX</strong> (not real money; data treated as real). It is the canonical <strong>vertical slice</strong> the whole monorepo mirrors, and the <strong>first adopter</strong> where the platform's fail-closed guarantees are asserted against a real, money-shaped schema.</p>
+    <div class="chips r" style="margin-top:26px">
+      <span class="chip c">spec → handler → sqlc → client → e2e</span>
+      <span class="chip g">RLS fail-closed on a real schema</span>
+      <span class="chip">adopter #0/#1 of several planes</span>
+    </div>
+  </div>
+</section>
+
+<!-- 2 FIRST PRINCIPLES -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">First principles · why a finance app is the right proving ground</div>
+    <h2 class="r">Money-shaped data makes <em>silently-wrong</em> catastrophic — so it forces the guarantees to be real.</h2>
+    <div class="dgm r" style="max-width:1000px;margin-top:24px">
+      <svg viewBox="0 0 1000 210" role="img" aria-label="six hard planes converge on moneybox">
+        <defs><marker id="ah2" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--cyan)" stroke-width="1.4"/></marker></defs>
+        <!-- six plane chips on the left, all arrow into the core -->
+        <g class="pop"><rect class="node" x="20" y="14" width="180" height="30" rx="7"/><text class="lbl" x="110" y="34" text-anchor="middle">multi-tenant data</text></g>
+        <g class="pop" style="animation-delay:.05s"><rect class="node" x="20" y="50" width="180" height="30" rx="7"/><text class="lbl" x="110" y="70" text-anchor="middle">3rd-party integration</text></g>
+        <g class="pop" style="animation-delay:.1s"><rect class="node" x="20" y="86" width="180" height="30" rx="7"/><text class="lbl" x="110" y="106" text-anchor="middle">background sync</text></g>
+        <g class="pop" style="animation-delay:.15s"><rect class="node" x="20" y="122" width="180" height="30" rx="7"/><text class="lbl" x="110" y="142" text-anchor="middle">an NL agent</text></g>
+        <g class="pop" style="animation-delay:.2s"><rect class="node" x="20" y="158" width="180" height="30" rx="7"/><text class="lbl" x="110" y="178" text-anchor="middle">scheduled automations</text></g>
+        <g class="pop" style="animation-delay:.25s"><rect class="node" x="20" y="194" width="180" height="12" rx="6" style="display:none"/></g>
+        <path class="edge edge-c draw" pathLength="1" d="M200,29 C280,29 300,95 360,100" marker-end="url(#ah2)"/>
+        <path class="edge edge-c draw" pathLength="1" style="animation-delay:.1s" d="M200,65 C280,65 310,98 360,102" marker-end="url(#ah2)"/>
+        <path class="edge edge-c draw" pathLength="1" style="animation-delay:.2s" d="M200,101 H360" marker-end="url(#ah2)"/>
+        <path class="edge edge-c draw" pathLength="1" style="animation-delay:.3s" d="M200,137 C280,137 310,106 360,104" marker-end="url(#ah2)"/>
+        <path class="edge edge-c draw" pathLength="1" style="animation-delay:.4s" d="M200,173 C280,173 300,110 360,106" marker-end="url(#ah2)"/>
+        <!-- core -->
+        <g class="pop" style="animation-delay:.35s"><rect class="node node-c glow-c" x="360" y="66" width="220" height="72" rx="12"/><text class="lblg" x="470" y="98" text-anchor="middle">MONEYBOX</text><text class="cap" x="470" y="118" text-anchor="middle">every hard plane at once</text></g>
+        <!-- the one failure mode -->
+        <path class="edge edge-r draw" pathLength="1" style="animation-delay:.6s" d="M580,102 H660" marker-end="url(#ahR2)"/>
+        <defs><marker id="ahR2" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--red)" stroke-width="1.4"/></marker></defs>
+        <g class="pop" style="animation-delay:.7s"><rect class="node node-r soft-r glow-r" x="660" y="60" width="320" height="86" rx="12"/><text class="lbl fill-r" x="820" y="88" text-anchor="middle" style="fill:var(--red);font-size:12.5px">the cross-tenant leak</text><text class="cap" x="820" y="108" text-anchor="middle">one household seeing another's data</text><text class="cap" x="820" y="126" text-anchor="middle" style="fill:var(--red)">in finance this is a breach, not a bug</text></g>
+      </svg>
+    </div>
+    <p class="note r">So the invariant can't be a convention someone remembers — it must be <b style="color:var(--fg)">fail-closed in the database</b>: a missing tenant yields <b style="color:var(--red)">zero rows, never all</b>. If the promises survive <i>this</i> app, they survive anything.</p>
+  </div>
+</section>
+
+<!-- 3 PLACE IN THE FACTORY -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">Placing it in the frame · the Agentic Software Factory</div>
+    <h2 class="r">Moneybox is Half-2's <em>first witness</em> — the app that proves the floor is real.</h2>
+    <div class="cards r" style="grid-template-columns:repeat(auto-fit,minmax(230px,1fr))">
+      <div class="card"><h3>The reference slice</h3><p>Every other app's <code>main.go</code> and slice shape is <b style="color:var(--fg)">measured against moneybox's budgets slice</b> — spec → handler → sqlc → client → e2e.</p></div>
+      <div class="card"><h3>The tenancy witness</h3><p><code>pg.AuditRLS</code> runs against moneybox's <b style="color:var(--fg)">actual deployed migration set</b>. The platform's fail-closed claim is asserted here, not in a fixture.</p></div>
+      <div class="card"><h3>Adopter #0 / #1</h3><p>First real adopter of the <b style="color:var(--fg)">artifact / custom-UI model</b> (ADR 0010), the <b style="color:var(--fg)">agent-trust rail</b> (ADR 0012), and second adopter of <b style="color:var(--fg)">automations</b> (ADR 0014).</p></div>
+    </div>
+    <p class="lead r" style="margin-top:22px">If the factory (agentbox) is the machine that builds, moneybox is the first product proving the <strong>floor it builds on</strong> holds under real user data and a real money-shaped chokepoint.</p>
+  </div>
+</section>
+
+<!-- 4 THE CANONICAL VERTICAL SLICE (HERO DIAGRAM) -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">The canonical vertical slice · one flow, six layers</div>
+    <h2 class="r">A feature is a <em>column</em> through the stack — and every seam between layers is generated.</h2>
+    <div class="dgm r" style="max-width:1120px;margin-top:26px">
+      <svg viewBox="0 0 1120 250" role="img" aria-label="the canonical vertical slice with generated vs hand-written arrows">
+        <defs>
+          <marker id="ahG4" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--green)" stroke-width="1.5"/></marker>
+          <marker id="ahH4" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--line-2)" stroke-width="1.5"/></marker>
+        </defs>
+        <!-- connectors: alternating hand-written (grey) and generated (green) -->
+        <!-- spec -> handler : GENERATED (strict server) -->
+        <path class="edge edge-g draw" pathLength="1" d="M175,95 H215" marker-end="url(#ahG4)"/>
+        <text class="cap" x="195" y="82" text-anchor="middle" style="fill:var(--green)">gen</text>
+        <!-- handler -> domain : hand -->
+        <path class="edge draw" pathLength="1" style="animation-delay:.1s" d="M355,95 H395" marker-end="url(#ahH4)"/>
+        <!-- domain -> storage : GENERATED (sqlc) -->
+        <path class="edge edge-g draw" pathLength="1" style="animation-delay:.2s" d="M535,95 H575" marker-end="url(#ahG4)"/>
+        <text class="cap" x="555" y="82" text-anchor="middle" style="fill:var(--green)">gen</text>
+        <!-- storage -> FE : GENERATED (ts client) -->
+        <path class="edge edge-g draw" pathLength="1" style="animation-delay:.3s" d="M715,95 H755" marker-end="url(#ahG4)"/>
+        <text class="cap" x="735" y="82" text-anchor="middle" style="fill:var(--green)">gen</text>
+        <!-- FE -> e2e : hand -->
+        <path class="edge draw" pathLength="1" style="animation-delay:.4s" d="M895,95 H935" marker-end="url(#ahH4)"/>
+        <!-- nodes -->
+        <g class="pop"><rect class="node node-c" x="35" y="60" width="140" height="70" rx="10"/><text class="lbl fill-c" x="105" y="90" text-anchor="middle" style="fill:var(--cyan)">api/openapi.yaml</text><text class="cap" x="105" y="110" text-anchor="middle">declare the op</text><text class="cap" x="105" y="124" text-anchor="middle">hand-written</text></g>
+        <g class="pop" style="animation-delay:.12s"><rect class="node" x="215" y="60" width="140" height="70" rx="10"/><text class="lbl" x="285" y="88" text-anchor="middle">httpapi/</text><text class="lbl" x="285" y="103" text-anchor="middle">budgets.go</text><text class="cap" x="285" y="122" text-anchor="middle">thin handler</text></g>
+        <g class="pop" style="animation-delay:.22s"><rect class="node" x="395" y="60" width="140" height="70" rx="10"/><text class="lbl" x="465" y="88" text-anchor="middle">internal/</text><text class="lbl" x="465" y="103" text-anchor="middle">budgets/</text><text class="cap" x="465" y="122" text-anchor="middle">logic</text></g>
+        <g class="pop" style="animation-delay:.32s"><rect class="node node-g" x="575" y="60" width="140" height="70" rx="10"/><text class="lbl" x="645" y="88" text-anchor="middle">storage</text><text class="lbl" x="645" y="103" text-anchor="middle">(sqlc)</text><text class="cap" x="645" y="122" text-anchor="middle" style="fill:var(--green)">FORCED RLS</text></g>
+        <g class="pop" style="animation-delay:.42s"><rect class="node" x="755" y="60" width="140" height="70" rx="10"/><text class="lbl" x="825" y="88" text-anchor="middle">frontend/src</text><text class="cap" x="825" y="108" text-anchor="middle">gen client +</text><text class="cap" x="825" y="122" text-anchor="middle">react-query</text></g>
+        <g class="pop" style="animation-delay:.52s"><rect class="node node-c" x="935" y="60" width="150" height="70" rx="10"/><text class="lbl fill-c" x="1010" y="90" text-anchor="middle" style="fill:var(--cyan)">e2e/</text><text class="cap" x="1010" y="110" text-anchor="middle">playwright-go</text><text class="cap" x="1010" y="124" text-anchor="middle">hand-written</text></g>
+        <!-- legend -->
+        <g class="pop" style="animation-delay:.6s">
+          <line x1="440" y1="180" x2="472" y2="180" class="edge edge-g"/><text class="cap" x="480" y="184" style="fill:var(--green)">green arrow = GENERATED (drift-gated red)</text>
+          <line x1="440" y1="204" x2="472" y2="204" class="edge"/><text class="cap" x="480" y="208">grey arrow = hand-written</text>
+        </g>
+      </svg>
+    </div>
+    <p class="note r">The concrete instance is the <b>budgets slice</b>. The next three slides walk it end to end — real spec, real handler + SQL, real hook. Nothing here is invented.</p>
+  </div>
+</section>
+
+<!-- 5 SLICE: THE SPEC -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">Budgets slice · ① the spec is the source of truth</div>
+    <h2 class="r">One YAML op declares its <em>data plane and three x-* planes</em> at once.</h2>
+    <div class="grid2" style="margin-top:20px">
+      <div class="code r">
+        <div class="cbar"><u class="g"></u><u></u><u></u> api/paths/budgets.yaml <span>the setBudget op</span></div>
+<pre>  put:
+    tags: [budgets]
+    operationId: <span class="c">setBudget</span>
+    <span class="g">x-authz:</span> { relations: [member] }  <span class="cm"># ADR 0008</span>
+    <span class="g">x-events:</span> [budget.updated]  <span class="cm"># post-2xx</span>
+    <span class="g">x-mcp:</span>
+      expose: true
+      description: Set the budget allocation…
+    requestBody:
+      content:
+        application/json:
+          schema:
+            $ref: <span class="s">'#/…/SetBudgetRequest'</span>
+    responses:
+      <span class="a">'200'</span>: { …: BudgetItem }</pre>
+      </div>
+      <div class="r">
+        <div class="dgm" style="max-width:440px">
+          <svg viewBox="0 0 440 250" role="img" aria-label="one op declaration generates four artifacts">
+            <defs><marker id="ah5" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" fill="none" stroke="var(--green)" stroke-width="1.3"/></marker></defs>
+            <g class="pop"><rect class="node node-c glow-c" x="150" y="14" width="140" height="46" rx="10"/><text class="lbl fill-c" x="220" y="35" text-anchor="middle" style="fill:var(--cyan)">setBudget op</text><text class="cap" x="220" y="50" text-anchor="middle">one declaration</text></g>
+            <path class="edge edge-g draw" pathLength="1" d="M180,60 L70,110" marker-end="url(#ah5)"/>
+            <path class="edge edge-g draw" pathLength="1" style="animation-delay:.1s" d="M205,60 L180,110" marker-end="url(#ah5)"/>
+            <path class="edge edge-g draw" pathLength="1" style="animation-delay:.2s" d="M235,60 L290,110" marker-end="url(#ah5)"/>
+            <path class="edge edge-g draw" pathLength="1" style="animation-delay:.3s" d="M260,60 L390,110" marker-end="url(#ah5)"/>
+            <g class="pop" style="animation-delay:.2s"><rect class="node node-g soft-g" x="10" y="110" width="120" height="42" rx="8"/><text class="lbl" x="70" y="130" text-anchor="middle" style="font-size:10px">Go handler</text><text class="cap" x="70" y="144" text-anchor="middle">SetBudget()</text></g>
+            <g class="pop" style="animation-delay:.3s"><rect class="node node-g soft-g" x="140" y="110" width="90" height="42" rx="8"/><text class="lbl" x="185" y="130" text-anchor="middle" style="font-size:10px">MCP tool</text><text class="cap" x="185" y="144" text-anchor="middle">agent</text></g>
+            <g class="pop" style="animation-delay:.4s"><rect class="node node-g soft-g" x="240" y="110" width="100" height="42" rx="8"/><text class="lbl" x="290" y="130" text-anchor="middle" style="font-size:10px">authz check</text><text class="cap" x="290" y="144" text-anchor="middle">member</text></g>
+            <g class="pop" style="animation-delay:.5s"><rect class="node node-g soft-g" x="350" y="110" width="80" height="42" rx="8"/><text class="lbl" x="390" y="130" text-anchor="middle" style="font-size:10px">event</text><text class="cap" x="390" y="144" text-anchor="middle">post-2xx</text></g>
+            <text class="cap fill-g" x="220" y="182" text-anchor="middle" style="fill:var(--green)">four artifacts · nobody hand-writes them</text>
+          </svg>
+        </div>
+        <div style="margin-top:14px;padding:11px 15px;border-left:2px solid var(--cyan);background:rgba(70,211,240,.05)">
+          <p style="font-size:13px;color:var(--fg);line-height:1.45;font-style:italic">"operation source class (#1624): publish post-2xx via the strict middleware"</p>
+          <p class="src" style="margin-top:6px">— api/paths/budgets.yaml, verbatim</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 6 SLICE: HANDLER + SQL -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">Budgets slice · ② thin handler over generated SQL</div>
+    <h2 class="r">The handler is <em>near-pure logic</em>; the upsert lives in one sqlc query.</h2>
+    <div class="grid2" style="margin-top:18px">
+      <div class="code r">
+        <div class="cbar"><u class="g"></u><u></u><u></u> internal/httpapi/budgets.go <span>SetBudget</span></div>
+<pre><span class="kw">func</span> (s *Server) <span class="c">SetBudget</span>(ctx, req) (…) {
+  hh, ok := s.<span class="c">household</span>(ctx)     <span class="cm">// tenant from ctx</span>
+  <span class="kw">if</span> !ok { <span class="kw">return</span> <span class="a">401</span> }
+  <span class="cm">// month YYYY-MM, decimal amount, uuid…</span>
+  exists, _ := s.q(ctx).<span class="c">CategoryExists</span>(…)
+  <span class="kw">if</span> !exists { <span class="kw">return</span> <span class="a">400</span> } <span class="cm">// belongs to hh</span>
+  <span class="kw">if</span> req.Body.RolloverEnabled != <span class="kw">nil</span> {
+    params.SetRollover = <span class="g">true</span>
+  }
+  item, err := s.q(ctx).<span class="c">UpsertBudget</span>(ctx, params)
+  <span class="kw">return</span> <span class="c">SetBudget200JSONResponse</span>(toBudgetItem(item))
+}</pre>
+      </div>
+      <div class="code r">
+        <div class="cbar"><u class="a"></u><u></u><u></u> storage/queries/budgets.sql <span>UpsertBudget :one</span></div>
+<pre><span class="cm">-- name: UpsertBudget :one</span>
+<span class="kw">insert into</span> budget_items
+  (household_id, month, category_id, budgeted,
+   rollover_enabled)
+<span class="kw">values</span> (
+  sqlc.arg(<span class="s">'household_id'</span>), sqlc.arg(<span class="s">'month'</span>),
+  sqlc.arg(<span class="s">'category_id'</span>), sqlc.arg(<span class="s">'budgeted'</span>),
+  <span class="kw">case when</span> sqlc.arg(<span class="s">'set_rollover'</span>)::bool
+       <span class="kw">then</span> sqlc.arg(<span class="s">'rollover_enabled'</span>)
+       <span class="kw">else</span> <span class="g">false</span> <span class="kw">end</span>)
+<span class="kw">on conflict</span> (household_id, month, category_id)
+<span class="kw">do update set</span> budgeted = excluded.budgeted …
+<span class="kw">returning</span> *;</pre>
+      </div>
+    </div>
+    <p class="note r">The <code>household_id</code> predicate isn't defense-in-depth here — it's <b>the</b> defense. A static guard test fails the build for any household-scoped query that omits it.</p>
+  </div>
+</section>
+
+<!-- 7 SLICE: THE FE + jsonb -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">Budgets slice · ③ the generated client, consumed · plus raw beside normalized</div>
+    <h2 class="r">The frontend calls a <em>typed mutation</em>; ingest keeps <em>raw jsonb</em> beside the model.</h2>
+    <div class="grid2" style="margin-top:18px">
+      <div class="code r">
+        <div class="cbar"><u class="g"></u><u></u><u></u> components/budgets/use-set-budget.ts <span>optimistic</span></div>
+<pre><span class="kw">export function</span> <span class="c">useSetBudget</span>(month: <span class="c">string</span>) {
+  <span class="kw">return</span> useMutation({
+    mutationFn: ({categoryId, amount, rolloverEnabled}) =>
+      mutations.<span class="c">setBudget</span>(month, categoryId,
+                          amount, rolloverEnabled),
+    onMutate: <span class="kw">async</span> (vars) => {
+      <span class="cm">// patch ["budgets", month] cache instantly</span>
+      queryClient.setQueryData&lt;<span class="c">BudgetItem</span>[]&gt;(…)
+      <span class="kw">return</span> { previous }        <span class="cm">// for rollback</span>
+    },
+    onError: (…,ctx) => <span class="cm">/* roll back */</span>,
+    onSettled: () => invalidate(qc, [<span class="s">"budgets"</span>]),
+  })
+}</pre>
+      </div>
+      <div class="r">
+        <p class="body"><code style="font-family:var(--mono);color:var(--cyan)">BudgetItem</code> and <code style="font-family:var(--mono)">mutations.setBudget</code> both flow from the same OpenAPI op. The FE <b style="color:var(--fg)">can't drift</b> from the backend contract — it never authored it; it imports the generated shape.</p>
+        <div class="dgm" style="max-width:440px;margin-top:16px">
+          <svg viewBox="0 0 440 150" role="img" aria-label="raw jsonb kept beside normalized model, append-only">
+            <defs><marker id="ah7" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" fill="none" stroke="var(--cyan)" stroke-width="1.3"/></marker></defs>
+            <g class="pop"><rect class="node node-a" x="10" y="20" width="120" height="46" rx="9"/><text class="lbl fill-a" x="70" y="40" text-anchor="middle" style="fill:var(--amber)">Plaid record</text><text class="cap" x="70" y="55" text-anchor="middle">ingested</text></g>
+            <path class="edge edge-c draw" pathLength="1" d="M130,35 H175" marker-end="url(#ah7)"/>
+            <path class="edge edge-c draw" pathLength="1" style="animation-delay:.15s" d="M130,50 C150,50 155,100 175,100" marker-end="url(#ah7)"/>
+            <g class="pop" style="animation-delay:.2s"><rect class="node node-c" x="175" y="12" width="150" height="46" rx="9"/><text class="lbl fill-c" x="250" y="32" text-anchor="middle" style="fill:var(--cyan)">normalized model</text><text class="cap" x="250" y="47" text-anchor="middle">typed columns</text></g>
+            <g class="pop" style="animation-delay:.3s"><rect class="node node-g soft-g" x="175" y="78" width="150" height="46" rx="9"/><text class="lbl fill-g" x="250" y="98" text-anchor="middle" style="fill:var(--green);font-size:10px">raw jsonb not null</text><text class="cap" x="250" y="113" text-anchor="middle">GIN-indexed · kept</text></g>
+            <text class="cap fill-g" x="360" y="70" text-anchor="middle" style="fill:var(--green)">wire is</text>
+            <text class="cap fill-g" x="360" y="84" text-anchor="middle" style="fill:var(--green)">append-only</text>
+          </svg>
+        </div>
+        <div class="chips" style="margin-top:12px"><span class="chip c">react-query</span><span class="chip">hey-api client</span><span class="chip g">drift-gated</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 8 THE PROVING GROUND: RLS FAIL-CLOSED DIAGRAM -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">The proving ground · fail-closed tenancy, asserted</div>
+    <h2 class="r">A missing tenant yields <em>zero rows, never all</em> — leak vs. empty.</h2>
+    <div class="dgm r" style="max-width:1060px;margin-top:22px">
+      <svg viewBox="0 0 1060 250" role="img" aria-label="naive app leaks all rows, fail-closed app returns empty">
+        <defs>
+          <marker id="ahN" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--red)" stroke-width="1.4"/></marker>
+          <marker id="ahF" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--green)" stroke-width="1.4"/></marker>
+        </defs>
+        <!-- shared query source -->
+        <g class="pop"><rect class="node" x="20" y="95" width="180" height="60" rx="10"/><text class="lbl" x="110" y="120" text-anchor="middle">SELECT * FROM txns</text><text class="cap" x="110" y="140" text-anchor="middle">tenant GUC unset</text></g>
+        <!-- NAIVE PATH (top) -->
+        <path class="edge edge-r draw" pathLength="1" d="M200,110 C260,110 260,60 320,60" marker-end="url(#ahN)"/>
+        <g class="pop" style="animation-delay:.15s"><rect class="node node-r" x="320" y="35" width="200" height="52" rx="10"/><text class="lbl fill-r" x="420" y="58" text-anchor="middle" style="fill:var(--red)">naive app</text><text class="cap" x="420" y="74" text-anchor="middle">filter in app code (skipped)</text></g>
+        <path class="edge edge-r draw" pathLength="1" style="animation-delay:.35s" d="M520,60 H600" marker-end="url(#ahN)"/>
+        <g class="pop" style="animation-delay:.5s"><rect class="node node-r soft-r glow-r" x="600" y="30" width="300" height="62" rx="10"/><text class="lbl fill-r" x="750" y="55" text-anchor="middle" style="fill:var(--red);font-size:13px">ALL households' rows</text><text class="cap" x="750" y="74" text-anchor="middle" style="fill:var(--red)">silent cross-tenant breach</text></g>
+        <!-- FAIL-CLOSED PATH (bottom) -->
+        <path class="edge edge-g draw" pathLength="1" style="animation-delay:.2s" d="M200,140 C260,140 260,190 320,190" marker-end="url(#ahF)"/>
+        <g class="pop" style="animation-delay:.3s"><rect class="node node-g" x="320" y="165" width="200" height="52" rx="10"/><text class="lbl fill-g" x="420" y="188" text-anchor="middle" style="fill:var(--green)">FORCED RLS</text><text class="cap" x="420" y="204" text-anchor="middle">non-BYPASSRLS role · GUC-keyed</text></g>
+        <path class="edge edge-g draw" pathLength="1" style="animation-delay:.5s" d="M520,190 H600" marker-end="url(#ahF)"/>
+        <g class="pop" style="animation-delay:.65s"><rect class="node node-g soft-g glow-g" x="600" y="160" width="300" height="62" rx="10"/><text class="lbl fill-g" x="750" y="185" text-anchor="middle" style="fill:var(--green);font-size:13px">ZERO rows</text><text class="cap" x="750" y="204" text-anchor="middle" style="fill:var(--green)">fail-closed · nothing leaks</text></g>
+        <!-- audit tie-in -->
+        <g class="pop" style="animation-delay:.8s"><rect class="node node-c" x="915" y="95" width="130" height="60" rx="10"/><text class="lbl fill-c" x="980" y="118" text-anchor="middle" style="fill:var(--cyan);font-size:10px">pg.AuditRLS</text><text class="cap" x="980" y="136" text-anchor="middle">on the real</text><text class="cap" x="980" y="149" text-anchor="middle">migration set</text></g>
+      </svg>
+    </div>
+    <div class="quote r" style="margin-top:16px;font-size:clamp(15px,1.8vw,23px);max-width:60ch">Mechanizing it here means the guarantee can't rot — it's checked, not remembered.
+      <div class="src">— storage/rlsaudit_test.go, verbatim</div>
+    </div>
+  </div>
+</section>
+
+<!-- 9 PLAID FAKE-BEHIND-INTERFACE -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">Plaid depth · a fake behind an interface, one URL from real</div>
+    <h2 class="r">The whole flow runs <em>offline</em> — the base URL is the only thing that changes.</h2>
+    <div class="grid2" style="margin-top:18px">
+      <div class="r">
+        <div class="dgm" style="max-width:520px">
+          <svg viewBox="0 0 520 250" role="img" aria-label="app to PlaidClient interface switched by base URL to fake or sandbox">
+            <defs><marker id="ah9" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--cyan)" stroke-width="1.4"/></marker>
+              <marker id="ah9g" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--green)" stroke-width="1.4"/></marker>
+              <marker id="ah9a" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--amber)" stroke-width="1.4"/></marker></defs>
+            <g class="pop"><rect class="node" x="20" y="98" width="120" height="54" rx="10"/><text class="lbl" x="80" y="122" text-anchor="middle">moneybox</text><text class="cap" x="80" y="140" text-anchor="middle">sync jobs</text></g>
+            <path class="edge edge-c draw" pathLength="1" d="M140,125 H190" marker-end="url(#ah9)"/>
+            <!-- the interface seam -->
+            <g class="pop" style="animation-delay:.15s"><rect class="node node-c glow-c" x="190" y="90" width="120" height="70" rx="10"/><text class="lbl fill-c" x="250" y="118" text-anchor="middle" style="fill:var(--cyan);font-size:10px">PlaidClient</text><text class="cap" x="250" y="134" text-anchor="middle">interface</text><text class="cap" x="250" y="147" text-anchor="middle">the seam</text></g>
+            <!-- two impls, switched by BASE_URL -->
+            <path class="edge edge-g draw" pathLength="1" style="animation-delay:.35s" d="M310,110 C360,110 360,55 410,55" marker-end="url(#ah9g)"/>
+            <path class="edge edge-a draw" pathLength="1" style="animation-delay:.45s" d="M310,140 C360,140 360,195 410,195" marker-end="url(#ah9a)"/>
+            <g class="pop" style="animation-delay:.5s"><rect class="node node-g soft-g" x="410" y="30" width="110" height="52" rx="9"/><text class="lbl fill-g" x="465" y="52" text-anchor="middle" style="fill:var(--green);font-size:10px">in-proc fake</text><text class="cap" x="465" y="68" text-anchor="middle">cmd/fakeplaid</text></g>
+            <g class="pop" style="animation-delay:.6s"><rect class="node node-a soft-a" x="410" y="170" width="110" height="52" rx="9"/><text class="lbl fill-a" x="465" y="192" text-anchor="middle" style="fill:var(--amber);font-size:10px">Plaid SANDBOX</text><text class="cap" x="465" y="208" text-anchor="middle">6 households</text></g>
+            <text class="cap" x="360" y="120" text-anchor="middle" style="fill:var(--cyan)">BASE_URL</text>
+          </svg>
+        </div>
+        <p class="body" style="margin-top:14px">Full flow runs offline against the fake; flip the base URL to <code style="font-family:var(--mono);color:var(--amber)">sandbox.plaid.com</code> for the six real households. Every outbound call is recorded through <code style="font-family:var(--mono)">core/httpclient</code> — queryable, replayable, SSRF-guarded, one chokepoint, lint-enforced.</p>
+      </div>
+      <div class="code r">
+        <div class="cbar"><u class="g"></u><u></u><u></u> internal/plaid/client.go <span>the seam</span></div>
+<pre><span class="cm">// The base URL is the ONLY thing that changes</span>
+<span class="cm">// between fakeplaid, Plaid sandbox, or production.</span>
+c.Servers = ServerConfigurations{{URL: cfg.<span class="c">BaseURL</span>}}
+c.HTTPClient = httpclient.<span class="c">Fallback</span>(…) <span class="cm">// recorded</span>
+<span class="cm">// http://localhost:8484  → cmd/fakeplaid</span>
+<span class="cm">// https://sandbox.plaid.com → six real households</span></pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 10 THE FINANCE AGENT (FLOW) -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">The assistant · an NL agent caged in the database</div>
+    <h2 class="r">The security boundary is <em>Postgres</em>, not the SQL-text checks.</h2>
+    <div class="dgm r" style="max-width:1080px;margin-top:20px">
+      <svg viewBox="0 0 1080 210" role="img" aria-label="NL question through gate to read-only self-scoped sql to an answer, all audited">
+        <defs><marker id="ah10" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--cyan)" stroke-width="1.4"/></marker>
+          <marker id="ah10g" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--green)" stroke-width="1.4"/></marker></defs>
+        <g class="pop"><rect class="node" x="15" y="55" width="130" height="56" rx="10"/><text class="lbl" x="80" y="80" text-anchor="middle">NL question</text><text class="cap" x="80" y="98" text-anchor="middle">"spend last month?"</text></g>
+        <path class="edge edge-c draw" pathLength="1" d="M145,83 H195" marker-end="url(#ah10)"/>
+        <!-- the same Gate -->
+        <g class="pop" style="animation-delay:.12s"><rect class="node node-c glow-c" x="195" y="50" width="160" height="66" rx="10"/><text class="lbl fill-c" x="275" y="76" text-anchor="middle" style="fill:var(--cyan);font-size:10px">Kill→Budget→Guard</text><text class="cap" x="275" y="94" text-anchor="middle">the same Gate</text><text class="cap" x="275" y="107" text-anchor="middle">as everything</text></g>
+        <path class="edge edge-c draw" pathLength="1" style="animation-delay:.25s" d="M355,83 H405" marker-end="url(#ah10)"/>
+        <!-- run_sql caged -->
+        <g class="pop" style="animation-delay:.35s"><rect class="node node-g" x="405" y="35" width="230" height="96" rx="10"/><text class="lbl fill-g" x="520" y="58" text-anchor="middle" style="fill:var(--green);font-size:11px">run_sql (curated)</text><text class="cap" x="520" y="76" text-anchor="middle">single-SELECT · READ ONLY tx</text><text class="cap" x="520" y="91" text-anchor="middle">SET LOCAL ROLE → ro, stripped</text><text class="cap" x="520" y="106" text-anchor="middle">timeout · row cap 200</text><text class="cap" x="520" y="122" text-anchor="middle" style="fill:var(--green)">security_invoker views · fail-closed</text></g>
+        <path class="edge edge-g draw" pathLength="1" style="animation-delay:.5s" d="M635,83 H685" marker-end="url(#ah10g)"/>
+        <g class="pop" style="animation-delay:.6s"><rect class="node node-g soft-g glow-g" x="685" y="50" width="150" height="66" rx="10"/><text class="lbl fill-g" x="760" y="80" text-anchor="middle" style="fill:var(--green)">answer</text><text class="cap" x="760" y="98" text-anchor="middle">grounded in rows</text></g>
+        <!-- audit sink underneath -->
+        <path class="edge draw dash" pathLength="1" style="animation-delay:.7s" d="M275,116 V165 H905 V131" stroke="var(--violet)"/>
+        <g class="pop" style="animation-delay:.85s"><rect class="node" x="855" y="50" width="200" height="66" rx="10" style="stroke:var(--violet)"/><text class="lbl" x="955" y="76" text-anchor="middle" style="fill:var(--violet);font-size:10px">activity sink</text><text class="cap" x="955" y="94" text-anchor="middle">one row per tool call</text><text class="cap" x="955" y="107" text-anchor="middle">ADR 0006 · no side-door</text></g>
+      </svg>
+    </div>
+    <div class="quote r" style="margin-top:14px;font-size:clamp(14px,1.7vw,21px);max-width:62ch">The SECURITY BOUNDARY is the database, not the SQL-text checks: the security_invoker views read the base tables under FORCED RLS keyed on the unified app.user + app.active_owner GUCs the scope sets (never the model), fail-closed if unset.
+      <div class="src">— internal/assistant/runsql.go, verbatim · ties to deck 03/05 (the Gate)</div>
+    </div>
+  </div>
+</section>
+
+<!-- 11 FIRST-ADOPTER TIMELINE -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">Adopter #0 / #1 · where new planes get proven</div>
+    <h2 class="r">Substrate features land on the money-shaped app <em>first</em>.</h2>
+    <div class="dgm r" style="max-width:1080px;margin-top:24px">
+      <svg viewBox="0 0 1080 240" role="img" aria-label="timeline of substrate features first adopted by moneybox">
+        <defs><marker id="ah11" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--green)" stroke-width="1.4"/></marker></defs>
+        <!-- spine -->
+        <path class="edge edge-g draw" pathLength="1" d="M40,40 H1040" marker-end="url(#ah11)"/>
+        <text class="cap fill-g" x="1030" y="28" text-anchor="end" style="fill:var(--green)">moneybox timeline</text>
+        <!-- four landings, each a substrate plane -->
+        <g class="pop" style="animation-delay:.15s"><circle cx="150" cy="40" r="6" class="node node-g glow-g"/><line x1="150" y1="46" x2="150" y2="70" class="edge edge-g"/>
+          <rect class="node node-g" x="55" y="70" width="190" height="86" rx="10"/><text class="lbl fill-g" x="150" y="94" text-anchor="middle" style="fill:var(--green);font-size:11px">artifacts</text><text class="cap" x="150" y="112" text-anchor="middle">ADR 0010 · #1202</text><text class="cap" x="150" y="128" text-anchor="middle">TEA programs, sandboxed</text><text class="cap" x="150" y="144" text-anchor="middle" style="fill:var(--green)">adopter #0</text></g>
+        <g class="pop" style="animation-delay:.3s"><circle cx="430" cy="40" r="6" class="node node-g glow-g"/><line x1="430" y1="46" x2="430" y2="70" class="edge edge-g"/>
+          <rect class="node node-g" x="335" y="70" width="190" height="86" rx="10"/><text class="lbl fill-g" x="430" y="94" text-anchor="middle" style="fill:var(--green);font-size:11px">agent-trust rail</text><text class="cap" x="430" y="112" text-anchor="middle">ADR 0012 · #1294</text><text class="cap" x="430" y="128" text-anchor="middle">Budget + KillSwitch</text><text class="cap" x="430" y="144" text-anchor="middle" style="fill:var(--green)">proving adopter</text></g>
+        <g class="pop" style="animation-delay:.45s"><circle cx="710" cy="40" r="6" class="node node-g glow-g"/><line x1="710" y1="46" x2="710" y2="70" class="edge edge-g"/>
+          <rect class="node node-g" x="615" y="70" width="190" height="86" rx="10"/><text class="lbl fill-g" x="710" y="94" text-anchor="middle" style="fill:var(--green);font-size:11px">automations</text><text class="cap" x="710" y="112" text-anchor="middle">ADR 0014</text><text class="cap" x="710" y="128" text-anchor="middle">{trigger, code} rules</text><text class="cap" x="710" y="144" text-anchor="middle" style="fill:var(--green)">2nd adopter</text></g>
+        <g class="pop" style="animation-delay:.6s"><circle cx="960" cy="40" r="6" class="node node-c glow-c"/><line x1="960" y1="46" x2="960" y2="70" class="edge edge-c"/>
+          <rect class="node node-c" x="865" y="70" width="180" height="86" rx="10"/><text class="lbl fill-c" x="955" y="94" text-anchor="middle" style="fill:var(--cyan);font-size:11px">app events (Msg)</text><text class="cap" x="955" y="112" text-anchor="middle">ADR 0017</text><text class="cap" x="955" y="128" text-anchor="middle">4 emission chokepoints</text><text class="cap" x="955" y="144" text-anchor="middle" style="fill:var(--cyan)">domain·op·job·agent</text></g>
+        <text class="cap" x="540" y="200" text-anchor="middle">a new plane ships with an adopter #0 — on the money-shaped app, more often than not, that adopter is moneybox</text>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- 12 ONE EVENT, FOUR CHOKEPOINTS -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">One event, four chokepoints · the declared Msg layer</div>
+    <h2 class="r">A single declared vocabulary — the app must prove it emits from <em>every seam</em>.</h2>
+    <div class="grid2" style="margin-top:20px">
+      <div class="code r">
+        <div class="cbar"><u class="g"></u><u></u><u></u> api/events.yaml <span>x-app-events</span></div>
+<pre>- source: <span class="c">sync</span>
+  kind: <span class="a">transaction.created</span>
+  description: A new transaction landed in the
+    Plaid sync path (domain moment).
+  attrs: { properties: { amount: {…} },
+           required: [amount] }
+- source: <span class="c">budget</span>
+  kind: <span class="a">updated</span>       <span class="cm"># operation moment — setBudget</span>
+- source: <span class="c">job</span>
+  kind: <span class="a">insights.completed</span>
+  emits: { job: insights_generate, on: success }</pre>
+      </div>
+      <div class="r">
+        <div class="dgm" style="max-width:470px">
+          <svg viewBox="0 0 470 250" role="img" aria-label="one declared vocabulary emitted from four chokepoints">
+            <defs><marker id="ah12" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" fill="none" stroke="var(--green)" stroke-width="1.3"/></marker></defs>
+            <g class="pop"><rect class="node node-c glow-c" x="160" y="14" width="150" height="46" rx="10"/><text class="lbl fill-c" x="235" y="35" text-anchor="middle" style="fill:var(--cyan);font-size:10px">x-app-events</text><text class="cap" x="235" y="50" text-anchor="middle">one vocabulary</text></g>
+            <path class="edge edge-g draw" pathLength="1" d="M185,60 L70,120" marker-end="url(#ah12)"/>
+            <path class="edge edge-g draw" pathLength="1" style="animation-delay:.1s" d="M210,60 L185,120" marker-end="url(#ah12)"/>
+            <path class="edge edge-g draw" pathLength="1" style="animation-delay:.2s" d="M260,60 L290,120" marker-end="url(#ah12)"/>
+            <path class="edge edge-g draw" pathLength="1" style="animation-delay:.3s" d="M285,60 L400,120" marker-end="url(#ah12)"/>
+            <g class="pop" style="animation-delay:.25s"><rect class="node node-g soft-g" x="15" y="120" width="110" height="48" rx="8"/><text class="lbl" x="70" y="140" text-anchor="middle" style="font-size:10px">domain</text><text class="cap" x="70" y="156" text-anchor="middle">typed publisher</text></g>
+            <g class="pop" style="animation-delay:.35s"><rect class="node node-g soft-g" x="135" y="120" width="110" height="48" rx="8"/><text class="lbl" x="190" y="140" text-anchor="middle" style="font-size:10px">operation</text><text class="cap" x="190" y="156" text-anchor="middle">middleware 2xx</text></g>
+            <g class="pop" style="animation-delay:.45s"><rect class="node node-g soft-g" x="255" y="120" width="90" height="48" rx="8"/><text class="lbl" x="300" y="140" text-anchor="middle" style="font-size:10px">job</text><text class="cap" x="300" y="156" text-anchor="middle">River worker</text></g>
+            <g class="pop" style="animation-delay:.55s"><rect class="node node-g soft-g" x="355" y="120" width="100" height="48" rx="8"/><text class="lbl" x="405" y="140" text-anchor="middle" style="font-size:10px">agent</text><text class="cap" x="405" y="156" text-anchor="middle">Gate hook</text></g>
+            <text class="cap fill-g" x="235" y="200" text-anchor="middle" style="fill:var(--green)">declared, not discovered — appears on a FRESH owner before any fire</text>
+          </svg>
+        </div>
+        <div style="margin-top:12px;padding:11px 15px;border-left:2px solid var(--green);background:rgba(74,222,128,.05)">
+          <p style="font-size:12.5px;color:var(--fg);line-height:1.45;font-style:italic">"One event per source class proves the four emission chokepoints: domain, operation, job, agent."</p>
+          <p class="src" style="margin-top:6px">— api/events.yaml, verbatim</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 13 FUTURE R&D -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker a r">Future R&amp;D · where moneybox goes next</div>
+    <h2 class="r">Open frontiers on the money-shaped proving ground.</h2>
+    <div class="cards r">
+      <div class="card rnd"><h3>① More artifact kinds</h3><p>User-programmed financial dashboards beyond the current widget tier — richer TEA programs over the capability surface, still sandboxed, still powerless over DOM/network.</p></div>
+      <div class="card rnd"><h3>② Agent-authored budgets + backtest</h3><p>The assistant drafts a budget or automation and <i>backtests it against the household's own history</i> before it's enabled — ADR 0014's backtest package, put to work.</p></div>
+      <div class="card rnd"><h3>③ Richer provenance</h3><p>Every financial answer carries not just its SQL but a checkable lineage — which transactions, which views, which sync window produced the number.</p></div>
+      <div class="card rnd"><h3>④ Real-money readiness</h3><p>Moving off Plaid sandbox onto production Items — and the trust/gating that demands: stricter human approval on writes, tighter budgets, per-action audit review.</p></div>
+      <div class="card rnd"><h3>⑤ Forecasting</h3><p>Cash-flow and balance projection as a first-class plane — recurring-stream detection already exists (<code>v_recurring</code>); the forecast is the next grounded surface.</p></div>
+      <div class="card rnd"><h3>⑥ Multi-account households</h3><p>Deeper household modeling: shared vs. individual budgets, member-scoped views under the same household tenant, split-transaction lineage across owners.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 14 COLOPHON -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">Colophon · sources &amp; further reading</div>
+    <h2 class="r" style="margin-bottom:22px">Read the primary sources.</h2>
+    <div class="res r">
+      <div class="ri"><span class="n">01</span><span class="t">apps/moneybox/CLAUDE.md — the app map + tenant grain</span><span class="d">apps/moneybox</span></div>
+      <div class="ri"><span class="n">02</span><span class="t">Budgets slice — budgets.go · queries/budgets.sql · components/budgets/</span><span class="d">the reference pattern</span></div>
+      <div class="ri"><span class="n">03</span><span class="t">storage/rlsaudit_test.go — "checked, not remembered"</span><span class="d">pg.AuditRLS witness</span></div>
+      <div class="ri"><span class="n">04</span><span class="t">internal/assistant/runsql.go — the guarded NL→SQL data path</span><span class="d">platform/ai/sqltool</span></div>
+      <div class="ri"><span class="n">05</span><span class="t">ADR 0004 · 0010 · 0012 · 0014 · 0017 — tenancy · artifacts · trust · automations · TEA</span><span class="d">docs/adr</span></div>
+      <div class="ri"><span class="n">06</span><span class="t">Plaid API + Sandbox · Postgres RLS · sqlc · oapi-codegen · security_invoker views</span><span class="d">external</span></div>
+    </div>
+    <p class="lead r" style="margin-top:26px">Moneybox is where the substrate meets real user data and a real chokepoint — and its fail-closed RLS audit is the tenancy proof for the <strong>whole platform</strong>.<span class="blink"></span></p>
+  </div>
+</section>
+
+<script>
+const slides=[...document.querySelectorAll('.slide')];let i=0;const tot=slides.length;
+document.getElementById('tot').textContent=String(tot).padStart(2,'0');
+function show(n){i=Math.max(0,Math.min(tot-1,n));slides.forEach((s,k)=>s.classList.toggle('active',k===i));
+  document.getElementById('cur').textContent=String(i+1).padStart(2,'0');
+  document.getElementById('railfill').style.width=((i+1)/tot*100)+'%';location.hash=i+1;}
+function next(){show(i+1)}function prev(){show(i-1)}
+addEventListener('keydown',e=>{
+  if(['ArrowRight','ArrowDown',' ','PageDown'].includes(e.key)){e.preventDefault();next()}
+  else if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key)){e.preventDefault();prev()}
+  else if(e.key==='Home'){show(0)}else if(e.key==='End'){show(tot-1)}
+  else if(e.key==='f'){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}});
+addEventListener('click',e=>{if(e.target.closest('a'))return;e.clientX<innerWidth*0.28?prev():next()});
+show((parseInt(location.hash.slice(1))||1)-1);
+</script>
+</body>
+</html>

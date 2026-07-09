@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Lakeshore — Presentation Series</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,900&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#05090d;--ink-2:#0a1017;--ink-3:#111a24;--line:#1c2a37;--line-2:#2b3f52;--fg:#d7e2ea;--fg-dim:#8ea3b4;--fg-faint:#52697c;--green:#4ade80;--red:#ff5c57;--amber:#f2b134;--cyan:#46d3f0;--mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;--sans:"IBM Plex Sans",ui-sans-serif,system-ui,sans-serif;--serif:"Fraunces","Iowan Old Style",Georgia,serif}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--ink);color:var(--fg);font-family:var(--sans);min-height:100vh;-webkit-font-smoothing:antialiased;padding:6vh 7vw 10vh}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;background:radial-gradient(1200px 700px at 80% -10%,rgba(70,211,240,.10),transparent 60%),radial-gradient(900px 600px at 0% 110%,rgba(185,140,255,.08),transparent 55%),linear-gradient(transparent 0 96%,rgba(255,255,255,.02) 96% 100%) 0 0/100% 34px,linear-gradient(90deg,transparent 0 96%,rgba(255,255,255,.02) 96% 100%) 0 0/34px 100%}
+.wrap{position:relative;z-index:1;max-width:1160px;margin:0 auto}
+.brand{font-family:var(--mono);font-size:12px;letter-spacing:.24em;text-transform:uppercase;color:var(--cyan);display:flex;align-items:center;gap:10px;margin-bottom:22px}
+.brand::before{content:"";width:26px;height:1px;background:var(--cyan)}
+h1{font-family:var(--serif);font-weight:900;font-size:clamp(38px,6vw,78px);line-height:.98;letter-spacing:-.02em;color:#fff;max-width:18ch}
+h1 em{font-style:italic;color:var(--green);font-weight:400}
+.sub{font-size:clamp(16px,1.7vw,21px);line-height:1.5;color:var(--fg-dim);max-width:60ch;margin-top:18px}
+.sub b{color:var(--fg);font-weight:600}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--fg-faint);margin:48px 0 16px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}
+.dk{display:block;text-decoration:none;background:linear-gradient(180deg,var(--ink-3),var(--ink-2));border:1px solid var(--line);border-radius:13px;padding:20px 22px;transition:transform .18s cubic-bezier(.2,.8,.2,1),border-color .18s,box-shadow .18s}
+.dk:hover{transform:translateY(-3px);border-color:var(--line-2);box-shadow:0 24px 50px -30px rgba(0,0,0,.9)}
+.dk .top{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.dk .num{font-family:var(--mono);font-size:12px;color:var(--fg-faint);letter-spacing:.1em}
+.dk .st{font-family:var(--mono);font-size:11px;letter-spacing:.04em}
+.dk .st.rd{color:var(--green)}
+.dk .st.bd{color:var(--amber)}
+.dk h3{font-family:var(--serif);font-size:22px;color:#fff;font-weight:600;line-height:1.05;margin-bottom:8px}
+.dk p{font-size:13.5px;line-height:1.5;color:var(--fg-dim)}
+.dk.pend{opacity:.5;cursor:default}
+.foot{margin-top:52px;font-family:var(--mono);font-size:12px;color:var(--fg-faint);letter-spacing:.03em;line-height:1.7}
+.foot b{color:var(--fg-dim);font-weight:500}
+.blink{display:inline-block;width:.55ch;height:1em;background:var(--green);vertical-align:-.12em;margin-left:.1em;animation:bl 1.05s steps(1) infinite}
+@keyframes bl{50%{opacity:0}}
+</style>
+</head>
+<body><div class="wrap">
+  <div class="brand"><span>Lakeshore Labs</span> · presentation series</div>
+  <h1>The Agentic <em>Software Factory</em><span class="blink"></span></h1>
+  <p class="sub">Reliable, fully-automated software development — <b>correct by construction</b>. A factory of agents on a floor where <span style="color:var(--red)">wrong won't compile</span> and <span style="color:var(--green)">done is computed</span>. Pick a deck. <b>← → space</b> to navigate, <b>f</b> for fullscreen.</p>
+    <div class="kicker">Start here</div>
+    <div class="grid">
+      <a class="dk" href="./00-agentic-software-factory.html"><div class="top"><span class="num">00</span><span class="st rd">● ready</span></div><h3>The Agentic Software Factory</h3><p>The unifying thesis — reliable, fully-automated development, correct by construction.</p></a>
+    </div>
+    <div class="kicker">The Ideas · correct by construction</div>
+    <div class="grid">
+      <a class="dk" href="./01-substrate-is-a-compiler.html"><div class="top"><span class="num">01</span><span class="st rd">● ready</span></div><h3>The Substrate is a Compiler</h3><p>The platform floor as a typed language: parse, name-resolve, type-check totality, lower to Go + TS.</p></a>
+      <a class="dk" href="./02-plane-collapse.html"><div class="top"><span class="num">02</span><span class="st rd">● ready</span></div><h3>Plane Collapse</h3><p>The repeatable method that turns a convention into a declared, generated primitive. apps×planes → apps+planes.</p></a>
+      <a class="dk" href="./03-no-agent-side-door.html"><div class="top"><span class="num">03</span><span class="st rd">● ready</span></div><h3>No Agent Side-Door</h3><p>Agents as caged first-class actors: one Kill→Budget→Guard gate, one audit, generated MCP, coderun.</p></a>
+      <a class="dk" href="./04-programmable-not-dangerous.html"><div class="top"><span class="num">04</span><span class="st rd">● ready</span></div><h3>Programmable, Not Dangerous</h3><p>User &amp; agent code with power but no authority — custom-UI artifacts + cross-app automations.</p></a>
+      <a class="dk" href="./05-nothing-is-a-black-box.html"><div class="top"><span class="num">05</span><span class="st rd">● ready</span></div><h3>Nothing Is a Black Box</h3><p>Verifiability &amp; structural integrity — NL→SQL provenance, content approval that can't be swapped.</p></a>
+    </div>
+    <div class="kicker">The Apps · the factory &amp; its output</div>
+    <div class="grid">
+      <a class="dk" href="./06-agentbox.html"><div class="top"><span class="num">06</span><span class="st rd">● ready</span></div><h3>agentbox</h3><p>The builder fleet — the factory itself. Deterministic harness, level-triggered reconciler, run-engine chat.</p></a>
+      <a class="dk" href="./07-thingbox.html"><div class="top"><span class="num">07</span><span class="st rd">● ready</span></div><h3>thingbox</h3><p>The Raspberry-Pi device fleet — spec-declared NATS plane, display appliances, OTA convergence to the edge.</p></a>
+      <a class="dk" href="./08-moneybox.html"><div class="top"><span class="num">08</span><span class="st rd">● ready</span></div><h3>moneybox</h3><p>Personal finance on Plaid (sandbox) — the canonical vertical slice &amp; first adopter of the substrate.</p></a>
+      <a class="dk" href="./09-socialbox.html"><div class="top"><span class="num">09</span><span class="st rd">● ready</span></div><h3>socialbox</h3><p>The AI social-content studio — refinement studio, connectors, content-substrate approval integrity.</p></a>
+    </div>
+  <div class="foot"><b>Reading order:</b> 00 sets the thesis · 01–05 are the ideas · 06–09 are the apps.<br>Each deck ends with a Future R&amp;D slide. Sources are the platform ADRs (docs/adr).</div>
+</div></body></html>

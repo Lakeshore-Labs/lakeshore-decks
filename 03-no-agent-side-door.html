@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>No Agent Side-Door — Lakeshore</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,900&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#05090d; --ink-2:#0a1017; --ink-3:#111a24; --line:#1c2a37; --line-2:#2b3f52;
+  --fg:#d7e2ea; --fg-dim:#8ea3b4; --fg-faint:#52697c;
+  --green:#4ade80; --green-dim:#1f6f43; --red:#ff5c57; --amber:#f2b134; --cyan:#46d3f0; --violet:#b98cff;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  --sans:"IBM Plex Sans",ui-sans-serif,system-ui,sans-serif;
+  --serif:"Fraunces","Iowan Old Style",Georgia,serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:var(--ink); color:var(--fg); font-family:var(--sans);
+  overflow:hidden; -webkit-font-smoothing:antialiased;
+}
+/* atmosphere: grid + radial glow + grain */
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:
+    radial-gradient(1200px 700px at 78% -10%, rgba(70,211,240,.10), transparent 60%),
+    radial-gradient(900px 600px at 0% 110%, rgba(185,140,255,.08), transparent 55%),
+    linear-gradient(transparent 0 96%, rgba(255,255,255,.02) 96% 100%) 0 0/100% 34px,
+    linear-gradient(90deg,transparent 0 96%, rgba(255,255,255,.02) 96% 100%) 0 0/34px 100%;
+}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:100;opacity:.035;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");}
+
+/* deck chrome */
+.deckbar{position:fixed;top:0;left:0;right:0;height:34px;z-index:50;display:flex;align-items:center;
+  gap:14px;padding:0 18px;font-family:var(--mono);font-size:11px;letter-spacing:.06em;
+  color:var(--fg-faint);border-bottom:1px solid var(--line);background:rgba(5,9,13,.6);backdrop-filter:blur(6px)}
+.deckbar .dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green)}
+.deckbar b{color:var(--fg-dim);font-weight:500}
+.deckbar .spacer{flex:1}
+.counter{position:fixed;top:0;right:0;height:34px;z-index:51;display:flex;align-items:center;padding:0 18px;
+  font-family:var(--mono);font-size:11px;color:var(--fg-dim)}
+.counter i{color:var(--green);font-style:normal}
+
+/* rail */
+.rail{position:fixed;bottom:0;left:0;right:0;height:4px;z-index:50;background:var(--line)}
+.rail>span{display:block;height:100%;background:linear-gradient(90deg,var(--cyan),var(--green));
+  box-shadow:0 0 12px rgba(74,222,128,.5);transition:width .5s cubic-bezier(.2,.8,.2,1)}
+
+/* slides */
+.slide{position:fixed;inset:34px 0 4px 0;z-index:10;display:none;
+  padding:5.2vh 7vw;overflow:auto;flex-direction:column;justify-content:center}
+.slide.active{display:flex;animation:fade .5s ease both}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.slide.active .r{opacity:0;transform:translateY(14px);animation:rise .62s cubic-bezier(.2,.8,.2,1) forwards}
+.slide.active .r:nth-child(1){animation-delay:.06s}
+.slide.active .r:nth-child(2){animation-delay:.14s}
+.slide.active .r:nth-child(3){animation-delay:.22s}
+.slide.active .r:nth-child(4){animation-delay:.30s}
+.slide.active .r:nth-child(5){animation-delay:.38s}
+.slide.active .r:nth-child(6){animation-delay:.46s}
+.slide.active .r:nth-child(7){animation-delay:.54s}
+.slide.active .r:nth-child(8){animation-delay:.62s}
+@keyframes rise{to{opacity:1;transform:none}}
+
+/* typography */
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.24em;text-transform:uppercase;
+  color:var(--cyan);margin-bottom:20px;display:flex;align-items:center;gap:10px}
+.kicker::before{content:"";width:26px;height:1px;background:var(--cyan);display:inline-block}
+.kicker.a{color:var(--amber)}.kicker.a::before{background:var(--amber)}
+h1{font-family:var(--serif);font-weight:900;font-size:clamp(38px,6vw,86px);line-height:.98;
+  letter-spacing:-.02em;color:#fff;max-width:20ch}
+h1 em{font-style:italic;color:var(--green);font-weight:400}
+h2{font-family:var(--serif);font-weight:600;font-size:clamp(26px,3.6vw,46px);line-height:1.05;
+  letter-spacing:-.01em;color:#fff;margin-bottom:8px;max-width:24ch}
+h2 em{font-style:italic;color:var(--cyan);font-weight:400}
+.lead{font-size:clamp(16px,1.7vw,22px);line-height:1.5;color:var(--fg-dim);max-width:60ch;margin-top:18px}
+.lead strong{color:var(--fg);font-weight:600}
+p.body{font-size:clamp(14px,1.35vw,17px);line-height:1.6;color:var(--fg-dim);max-width:62ch}
+.blink{display:inline-block;width:.6ch;height:1.05em;background:var(--green);vertical-align:-.16em;
+  margin-left:.15em;animation:bl 1.05s steps(1) infinite;box-shadow:0 0 10px var(--green)}
+@keyframes bl{50%{opacity:0}}
+code.m{font-family:var(--mono);color:var(--cyan)}
+code.mr{font-family:var(--mono);color:var(--red)}
+
+/* code */
+.code{font-family:var(--mono);font-size:clamp(11px,1.05vw,14px);line-height:1.62;
+  background:linear-gradient(180deg,var(--ink-3),var(--ink-2));border:1px solid var(--line);
+  border-radius:10px;overflow:hidden;box-shadow:0 24px 60px -30px rgba(0,0,0,.9)}
+.code .cbar{display:flex;align-items:center;gap:7px;padding:9px 14px;border-bottom:1px solid var(--line);
+  color:var(--fg-faint);font-size:11px;letter-spacing:.05em}
+.code .cbar u{width:9px;height:9px;border-radius:50%;background:#2b3f52;text-decoration:none}
+.code .cbar u.g{background:var(--green)} .code .cbar u.r{background:var(--red)} .code .cbar u.a{background:var(--amber)}
+.code .cbar span{margin-left:auto;color:var(--fg-faint)}
+.code pre{padding:16px 18px;overflow:auto;white-space:pre;color:var(--fg)}
+.code pre .cm{color:var(--fg-faint);font-style:italic}
+.code pre .kw{color:var(--violet)}
+.code pre .g{color:var(--green)}
+.code pre .r{color:var(--red)}
+.code pre .c{color:var(--cyan)}
+.code pre .a{color:var(--amber)}
+.code pre .s{color:#a5d6a7}
+
+/* layout helpers */
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:34px;align-items:center}
+.grid2.tight{gap:26px}
+.wide{max-width:1180px;margin:0 auto;width:100%}
+.chips{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+.chip{font-family:var(--mono);font-size:11px;letter-spacing:.05em;padding:5px 11px;border-radius:100px;
+  border:1px solid var(--line-2);color:var(--fg-dim)}
+.chip.g{color:var(--green);border-color:var(--green-dim);background:rgba(74,222,128,.06)}
+.chip.r{color:var(--red);border-color:#5a2422;background:rgba(255,92,87,.06)}
+.chip.c{color:var(--cyan);border-color:#1d4a57}
+.chip.a{color:var(--amber);border-color:#5a4a1a}
+
+/* cards */
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px}
+.card{background:var(--ink-2);border:1px solid var(--line);border-radius:12px;padding:20px}
+.card h3{font-family:var(--mono);font-size:12px;letter-spacing:.06em;color:var(--cyan);
+  text-transform:uppercase;margin-bottom:10px;display:flex;gap:8px;align-items:baseline}
+.card h3 b{color:var(--fg-faint);font-weight:400}
+.card p{font-size:14px;line-height:1.5;color:var(--fg-dim)}
+.card.rnd h3{color:var(--amber)}
+
+/* quote */
+.quote{font-family:var(--serif);font-style:italic;font-size:clamp(20px,2.6vw,34px);line-height:1.28;
+  color:#fff;max-width:26ch;position:relative}
+.quote::before{content:"\201C";position:absolute;left:-.5em;top:-.35em;color:var(--green);opacity:.5;font-size:2em}
+.src{font-family:var(--mono);font-size:12px;color:var(--fg-faint);margin-top:20px;letter-spacing:.04em}
+
+/* resources */
+.res{display:flex;flex-direction:column;gap:12px;font-family:var(--mono);font-size:13px}
+.res a,.res div.ri{display:flex;gap:14px;align-items:baseline;color:var(--fg-dim);text-decoration:none;
+  padding:9px 0;border-bottom:1px solid var(--line)}
+.res .n{color:var(--cyan);width:2.2em;flex:none}
+.res .t{color:var(--fg)}
+.res .d{color:var(--fg-faint);margin-left:auto;text-align:right}
+
+.hint{position:fixed;bottom:14px;right:16px;z-index:50;font-family:var(--mono);font-size:10px;
+  color:var(--fg-faint);letter-spacing:.08em;opacity:.5}
+.note{font-family:var(--mono);font-size:12px;color:var(--fg-faint);margin-top:14px;letter-spacing:.03em}
+ul.ticks{list-style:none;display:flex;flex-direction:column;gap:12px;margin-top:8px}
+ul.ticks li{font-size:clamp(14px,1.4vw,17px);line-height:1.5;color:var(--fg-dim);padding-left:28px;position:relative;max-width:60ch}
+ul.ticks li::before{content:"›";position:absolute;left:6px;color:var(--green);font-family:var(--mono)}
+ul.ticks li b{color:var(--fg);font-weight:600}
+
+/* ============================================================= */
+/* #dgm — SVG diagram kit                                        */
+/* ============================================================= */
+.dgm{width:100%;margin:0 auto}
+.dgm svg{width:100%;height:auto;overflow:visible;display:block}
+.dgm text{font-family:var(--mono);fill:var(--fg)}
+.dgm .lbl{font-family:var(--mono);font-size:11px;fill:var(--fg-dim);letter-spacing:.02em}
+.dgm .lblg{font-family:var(--serif);font-size:15px;fill:#fff}
+.dgm .cap{font-family:var(--mono);font-size:9.5px;fill:var(--fg-faint);letter-spacing:.06em;text-transform:uppercase}
+.dgm .edge{fill:none;stroke:var(--line-2);stroke-width:1.5}
+.dgm .edge-c{stroke:var(--cyan)} .dgm .edge-g{stroke:var(--green)} .dgm .edge-r{stroke:var(--red)} .dgm .edge-a{stroke:var(--amber)}
+.dgm .node{fill:var(--ink-3);stroke:var(--line-2);stroke-width:1.25}
+.dgm .node-c{stroke:var(--cyan)} .dgm .node-g{stroke:var(--green-dim)} .dgm .node-r{stroke:var(--red)} .dgm .node-a{stroke:var(--amber)}
+.dgm .fill-g{fill:var(--green)} .dgm .fill-r{fill:var(--red)} .dgm .fill-c{fill:var(--cyan)} .dgm .fill-a{fill:var(--amber)} .dgm .fill-d{fill:var(--fg-dim)} .dgm .fill-v{fill:var(--violet)}
+.dgm .glow-g{filter:drop-shadow(0 0 6px rgba(74,222,128,.55))}
+.dgm .glow-c{filter:drop-shadow(0 0 6px rgba(70,211,240,.5))}
+.dgm .glow-r{filter:drop-shadow(0 0 6px rgba(255,92,87,.5))}
+.dgm .glow-a{filter:drop-shadow(0 0 6px rgba(242,177,52,.5))}
+.dgm .soft{fill:rgba(70,211,240,.06)} .dgm .soft-g{fill:rgba(74,222,128,.06)} .dgm .soft-r{fill:rgba(255,92,87,.07)} .dgm .soft-a{fill:rgba(242,177,52,.07)} .dgm .soft-v{fill:rgba(185,140,255,.07)}
+.dgm .dash{stroke-dasharray:4 4}
+.dgm .draw{stroke-dasharray:1;stroke-dashoffset:1}
+.slide.active .dgm .draw{animation:dgmDraw 1.05s cubic-bezier(.4,.6,.2,1) forwards}
+@keyframes dgmDraw{to{stroke-dashoffset:0}}
+.dgm .pop{opacity:0}
+.slide.active .dgm .pop{animation:dgmPop .55s cubic-bezier(.2,.8,.2,1) forwards}
+@keyframes dgmPop{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}
+.dgm .pop{transform-box:fill-box;transform-origin:center}
+.slide.active .dgm .pulse{animation:dgmPulse 2.2s ease-in-out infinite}
+@keyframes dgmPulse{0%,100%{opacity:.5}50%{opacity:1}}
+/* ============================================================= */
+</style>
+</head>
+<body>
+
+<div class="deckbar">
+  <span class="dot"></span>
+  <b>lakeshore</b> / presentations / <b>no-agent-side-door</b>
+  <span class="spacer"></span>
+  <span>ADR&nbsp;0006 · 0009 · 0012 · 0017</span>
+</div>
+<div class="counter"><i id="cur">01</i> / <span id="tot">16</span></div>
+<div class="rail"><span id="railfill"></span></div>
+<div class="hint">← → space · f fullscreen</div>
+
+<!-- 1 COVER -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">Deck 03 · the agentic software factory</div>
+    <h1 class="r">No agent <em>side-door</em>.<span class="blink"></span></h1>
+    <p class="lead r">Every agent effect — a tool call, a model turn, an MCP dispatch, a <code class="m">run_code</code> invocation, an automation rule, a worker turn — funnels through the <strong>same Gate</strong> and writes the <strong>same audit row</strong> as a human. Its capabilities are <strong>one generated list</strong> that can't drift.</p>
+    <div class="dgm r" style="max-width:760px;margin-top:30px">
+      <svg viewBox="0 0 760 130" role="img" aria-label="one gate: agent or human, through Kill Budget Guard, to effect and audit; the side-door is crossed out">
+        <defs><marker id="c1" markerWidth="9" markerHeight="9" refX="6" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--green)" stroke-width="1.4"/></marker></defs>
+        <g class="pop"><rect class="node" x="10" y="42" width="118" height="46" rx="9"/><text class="lbl" x="69" y="62" text-anchor="middle">agent</text><text class="cap" x="69" y="78" text-anchor="middle">or human</text></g>
+        <path class="edge edge-c draw" pathLength="1" d="M128,65 H208" marker-end="url(#c1)"/>
+        <g class="pop" style="animation-delay:.2s"><rect class="node node-c glow-c" x="208" y="38" width="188" height="54" rx="10"/><text class="lbl fill-c" x="302" y="60" text-anchor="middle">Kill→Budget→Guard</text><text class="cap" x="302" y="78" text-anchor="middle">the one gate</text></g>
+        <path class="edge edge-g draw" pathLength="1" style="animation-delay:.55s" d="M396,65 H560" marker-end="url(#c1)"/>
+        <g class="pop" style="animation-delay:.7s"><rect class="node node-g soft-g" x="560" y="42" width="188" height="46" rx="9"/><text class="lbl fill-g" x="654" y="70" text-anchor="middle">effect + audit row</text></g>
+        <path class="edge edge-r dash draw" pathLength="1" style="animation-delay:.5s" d="M302,92 V116 H654 V88"/>
+        <g class="pop glow-r" style="animation-delay:.85s"><circle cx="478" cy="116" r="11" fill="var(--ink-3)" stroke="var(--red)" stroke-width="1.5"/><path d="M473,111 L483,121 M483,111 L473,121" stroke="var(--red)" stroke-width="1.8"/></g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- 2 FIRST PRINCIPLES -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">First principles · the defect class</div>
+    <h2 class="r">A <em>second way in</em> is an audit that lies and a budget that can't cap.</h2>
+    <div class="grid2 tight" style="margin-top:24px">
+      <div class="dgm r" style="max-width:520px">
+        <svg viewBox="0 0 520 260" role="img" aria-label="four dispatch surfaces: three pass the Gate, one bypasses to the handler directly and is unmetered, unaudited, unkillable">
+          <defs><marker id="c2" markerWidth="9" markerHeight="9" refX="6" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--green)" stroke-width="1.4"/></marker></defs>
+          <!-- gate node -->
+          <g class="pop" style="animation-delay:.3s"><rect class="node node-c glow-c" x="250" y="70" width="110" height="120" rx="10"/><text class="lbl fill-c" x="305" y="126" text-anchor="middle">Gate</text><text class="cap" x="305" y="144" text-anchor="middle">the seam</text></g>
+          <!-- handler -->
+          <g class="pop" style="animation-delay:.5s"><rect class="node" x="430" y="98" width="80" height="64" rx="9"/><text class="cap" x="470" y="134" text-anchor="middle">handler</text></g>
+          <path class="edge edge-c draw" pathLength="1" style="animation-delay:.6s" d="M360,130 H430" marker-end="url(#c2)"/>
+          <!-- three good surfaces -->
+          <g class="pop"><rect class="node" x="10" y="20" width="150" height="34" rx="7"/><text class="lbl" x="24" y="42">chat.tool</text><text class="fill-g" x="146" y="42" text-anchor="end" style="font-size:13px">✓</text></g>
+          <g class="pop" style="animation-delay:.08s"><rect class="node" x="10" y="62" width="150" height="34" rx="7"/><text class="lbl" x="24" y="84">run_code</text><text class="fill-g" x="146" y="84" text-anchor="end" style="font-size:13px">✓</text></g>
+          <g class="pop" style="animation-delay:.16s"><rect class="node" x="10" y="104" width="150" height="34" rx="7"/><text class="lbl" x="24" y="126">automation</text><text class="fill-g" x="146" y="126" text-anchor="end" style="font-size:13px">✓</text></g>
+          <path class="edge edge-g draw" pathLength="1" style="animation-delay:.25s" d="M160,37 H210 V96 H250" marker-end="url(#c2)"/>
+          <path class="edge edge-g draw" pathLength="1" style="animation-delay:.3s" d="M160,79 H250" marker-end="url(#c2)"/>
+          <path class="edge edge-g draw" pathLength="1" style="animation-delay:.35s" d="M160,121 H210 V150 H250" marker-end="url(#c2)"/>
+          <!-- the side door -->
+          <g class="pop" style="animation-delay:.2s"><rect class="node node-r soft-r glow-r" x="10" y="196" width="150" height="34" rx="7"/><text class="lbl fill-r" x="24" y="218">mcp.dispatch</text></g>
+          <path class="edge edge-r dash draw" pathLength="1" style="animation-delay:.4s" d="M160,213 H400 V162" />
+          <text class="cap" x="235" y="248" style="fill:var(--red)">unmetered · unaudited · unkillable</text>
+        </svg>
+      </div>
+      <ul class="ticks r">
+        <li>An agent is <b>not a trusted subject</b>. The model proposes; it must not decide whether the effect is allowed.</li>
+        <li>Skip the seam once and the <b>audit trail is a fiction</b> — holes exactly where risk concentrates.</li>
+        <li>A budget or kill switch a surface can <b>route around</b> is decorative. Enforcement is a property of <i>every</i> path or of none.</li>
+        <li>Capabilities kept in sync <b>by discipline</b> drift. A hand-maintained second list is a bypass waiting to be written.</li>
+      </ul>
+    </div>
+    <p class="note r">One seam per cross-cutting concern, fail-closed — or the concern isn't enforced at all.</p>
+  </div>
+</section>
+
+<!-- 3 CULTURAL → STRUCTURAL -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">The frame · one facet of Correct by Construction</div>
+    <h2 class="r">"Guardrails are <em>Go code</em>, not prompt text." Move the rule from culture into structure.</h2>
+    <div class="grid2 tight r" style="margin-top:24px">
+      <div style="padding:16px 18px;border-left:2px solid var(--red);background:rgba(255,92,87,.05)">
+        <b style="color:var(--red);font-family:var(--mono);font-size:13px">CULTURAL</b>
+        <p style="color:var(--fg-dim);font-size:14px;margin-top:8px;line-height:1.5">"Please check the budget." "Remember to record the call." "Don't invent a second tool." — enforced by a prompt, a doc, and reviewer memory. An agent scales past all three.</p>
+      </div>
+      <div style="padding:16px 18px;border-left:2px solid var(--green);background:rgba(74,222,128,.05)">
+        <b style="color:var(--green);font-family:var(--mono);font-size:13px">STRUCTURAL</b>
+        <p style="color:var(--fg-dim);font-size:14px;margin-top:8px;line-height:1.5">Every effect passes <code class="m">Kill→Budget→Guard</code> — the only dispatch path there is. The capability list <i>is generated</i>. Outbound HTTP <i>can't compile</i> outside the one client. The rule is the material.</p>
+      </div>
+    </div>
+    <div class="quote r" style="margin-top:26px;font-size:clamp(18px,2.2vw,28px)">Agents are update participants — every agent action passes the same Gate + audit + budget as a human; there is no agent side-door.
+      <div class="src">— platform/CLAUDE.md, verbatim</div>
+    </div>
+  </div>
+</section>
+
+<!-- 4 THE GATE (CENTERPIECE) -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">The centerpiece · the Gate</div>
+    <h2 class="r">One chokepoint. Three checks in series. Every dispatch, no exceptions.</h2>
+    <div class="dgm r" style="max-width:1040px;margin-top:26px">
+      <svg viewBox="0 0 1040 260" role="img" aria-label="the Gate: agent or human flows into Kill then Budget then Guard, then handler and RecordCall; the side-door bypass is drawn dashed and crossed out">
+        <defs>
+          <marker id="g1" markerWidth="9" markerHeight="9" refX="6" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--green)" stroke-width="1.4"/></marker>
+          <marker id="g1c" markerWidth="9" markerHeight="9" refX="6" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--cyan)" stroke-width="1.4"/></marker>
+        </defs>
+        <!-- actor -->
+        <g class="pop"><rect class="node" x="10" y="88" width="112" height="52" rx="9"/><text class="lbl" x="66" y="110" text-anchor="middle">agent</text><text class="cap" x="66" y="126" text-anchor="middle">or human</text></g>
+        <path class="edge edge-c draw" pathLength="1" d="M122,114 H162" marker-end="url(#g1c)"/>
+        <!-- gate box wrapping 3 stages -->
+        <rect class="node node-c" x="162" y="70" width="470" height="88" rx="12" fill="rgba(70,211,240,.04)"/>
+        <text class="cap" x="397" y="60" text-anchor="middle" style="fill:var(--cyan)">the one gate — order is not negotiable</text>
+        <!-- Kill -->
+        <g class="pop" style="animation-delay:.2s"><rect class="node node-r glow-r" x="178" y="88" width="128" height="52" rx="9"/><text class="lbl fill-r" x="242" y="110" text-anchor="middle">1 · Kill.Active</text><text class="cap" x="242" y="126" text-anchor="middle">per-call halt</text></g>
+        <path class="edge edge-a draw" pathLength="1" style="animation-delay:.35s" d="M306,114 H322"/>
+        <!-- Budget -->
+        <g class="pop" style="animation-delay:.35s"><rect class="node node-a glow-a" x="322" y="88" width="128" height="52" rx="9"/><text class="lbl fill-a" x="386" y="110" text-anchor="middle">2 · Budget.Check</text><text class="cap" x="386" y="126" text-anchor="middle">before any work</text></g>
+        <path class="edge edge-c draw" pathLength="1" style="animation-delay:.5s" d="M450,114 H466"/>
+        <!-- Guard -->
+        <g class="pop" style="animation-delay:.5s"><rect class="node node-c glow-c" x="466" y="88" width="150" height="52" rx="9"/><text class="lbl fill-c" x="541" y="110" text-anchor="middle">3 · Guard.Authorize</text><text class="cap" x="541" y="126" text-anchor="middle">model proposes, Go disposes</text></g>
+        <!-- allowed -->
+        <path class="edge edge-g draw" pathLength="1" style="animation-delay:.7s" d="M632,114 H700" marker-end="url(#g1)"/>
+        <g class="pop" style="animation-delay:.8s"><rect class="node" x="700" y="88" width="118" height="52" rx="9"/><text class="lbl" x="759" y="118" text-anchor="middle">handler</text></g>
+        <path class="edge edge-g draw" pathLength="1" style="animation-delay:.9s" d="M818,114 H886" marker-end="url(#g1)"/>
+        <g class="pop" style="animation-delay:1s"><rect class="node node-g soft-g" x="886" y="88" width="140" height="52" rx="9"/><text class="lbl fill-g" x="956" y="110" text-anchor="middle">RecordCall</text><text class="cap" x="956" y="126" text-anchor="middle">one activity row</text></g>
+        <!-- side door: crossed out -->
+        <path class="edge edge-r dash draw" pathLength="1" style="animation-delay:.6s" d="M66,140 V220 H759 V140"/>
+        <g class="pop glow-r" style="animation-delay:1.1s"><circle cx="412" cy="220" r="15" fill="var(--ink-3)" stroke="var(--red)" stroke-width="1.5"/><path d="M405,213 L419,227 M419,213 L405,227" stroke="var(--red)" stroke-width="2"/></g>
+        <text class="cap" x="412" y="250" text-anchor="middle" style="fill:var(--red)">no bypass exists — the side-door is unrepresentable</text>
+      </svg>
+    </div>
+    <div class="chips r" style="margin-top:20px"><span class="chip c">platform/ai/agent/gate.go</span><span class="chip">Authorize() phase · Exec() phase</span><span class="chip">same for agent loop · MCP · run_code · model turns</span></div>
+  </div>
+</section>
+
+<!-- 5 GATE CODE (REAL) -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">Real code · the authorization phase</div>
+    <h2 class="r">The order is <em>not</em> negotiable — kill first, budget second, guard third.</h2>
+    <div class="grid2" style="margin-top:20px">
+      <div class="code r">
+        <div class="cbar"><u class="g"></u><u></u><u></u> platform/ai/agent/gate.go <span>Gate.Authorize</span></div>
+<pre><span class="kw">func</span> (g *Gate) <span class="c">Authorize</span>(ctx, call llm.ToolCall)
+        (Decision, <span class="kw">error</span>) {
+  <span class="cm">// Kill switch takes absolute priority: per-call so an</span>
+  <span class="cm">// out-of-band stop fires even mid-batch.</span>
+  <span class="kw">if</span> active, killErr := g.<span class="r">Kill.Active</span>(ctx, g.Principal);
+        active || killErr != nil {
+    g.record(ctx, call, <span class="s">decisionKilled</span>, …)
+    <span class="kw">return</span> Decision{Action: Deny}, killErr
+  }
+  <span class="cm">// Budget gate: over-budget stops before any work.</span>
+  <span class="kw">if</span> budgetErr := g.<span class="a">Budget.Check</span>(ctx, g.Principal);
+        budgetErr != nil {
+    g.record(ctx, call, <span class="s">decisionBudgetExhausted</span>, …)
+    <span class="kw">return</span> Decision{Action: Deny}, budgetErr
+  }
+  <span class="cm">// Guard: the model proposes, Go disposes.</span>
+  <span class="kw">return</span> g.<span class="c">Guard.Authorize</span>(ctx, g.Principal,
+        call.Name, call.Arguments)
+}</pre>
+      </div>
+      <div class="r">
+        <p class="body">A non-nil error is <strong>terminal</strong> — the caller must stop the run. Kill and Budget errors both <b style="color:var(--fg)">record an audit row before returning</b>: an enforcement denial that leaves no trace is indistinguishable from a missing guardrail.</p>
+        <p class="body" style="margin-top:14px">The stream path (<code class="m">DispatchStream</code>) runs the same three checks <i>before</i> the model turn — a stream has no result channel to feed a denial back through, so the Gate decides up front.</p>
+        <div style="margin-top:18px;padding:14px 16px;border-left:2px solid var(--cyan);background:rgba(70,211,240,.05)">
+          <p style="font-size:14px;color:var(--fg);line-height:1.5"><b style="color:var(--cyan)">Authorize / Exec split.</b> The policy phase is separated from execution so the pipeline is reusable across runtimes — agent loop, durable resume, MCP — <i>without</i> re-deriving the trust order.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 6 EVERY DISPATCH PASSES THE GATE (hub) -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">One node, every path · the convergence</div>
+    <h2 class="r">Six dispatch surfaces. <em>One</em> Gate. No path around it.</h2>
+    <div class="dgm r" style="max-width:640px;margin-top:20px">
+      <svg viewBox="0 0 640 400" role="img" aria-label="six dispatch surfaces — tool call, model turn, MCP dispatch, run_code, automation rule, worker turn — all arrows converging into the single Gate node">
+        <defs><marker id="h1" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" fill="none" stroke="var(--cyan)" stroke-width="1.3"/></marker></defs>
+        <!-- spokes -->
+        <path class="edge edge-c draw" pathLength="1" d="M150,70 L285,175" marker-end="url(#h1)"/>
+        <path class="edge edge-c draw" pathLength="1" style="animation-delay:.08s" d="M490,70 L355,175" marker-end="url(#h1)"/>
+        <path class="edge edge-c draw" pathLength="1" style="animation-delay:.16s" d="M70,200 L270,200" marker-end="url(#h1)"/>
+        <path class="edge edge-c draw" pathLength="1" style="animation-delay:.24s" d="M570,200 L370,200" marker-end="url(#h1)"/>
+        <path class="edge edge-c draw" pathLength="1" style="animation-delay:.32s" d="M150,330 L285,225" marker-end="url(#h1)"/>
+        <path class="edge edge-c draw" pathLength="1" style="animation-delay:.4s" d="M490,330 L355,225" marker-end="url(#h1)"/>
+        <!-- hub -->
+        <g class="pop" style="animation-delay:.3s"><circle class="node node-c glow-c" cx="320" cy="200" r="58"/><text class="lblg" x="320" y="196" text-anchor="middle" style="fill:var(--cyan)">the Gate</text><text class="cap" x="320" y="216" text-anchor="middle">Kill·Budget·Guard</text></g>
+        <!-- spokes labels -->
+        <g class="pop"><rect class="node" x="40" y="46" width="150" height="42" rx="8"/><text class="lbl" x="115" y="72" text-anchor="middle">tool call</text></g>
+        <g class="pop" style="animation-delay:.08s"><rect class="node" x="450" y="46" width="150" height="42" rx="8"/><text class="lbl" x="525" y="72" text-anchor="middle">model turn</text></g>
+        <g class="pop" style="animation-delay:.16s"><rect class="node" x="0" y="180" width="150" height="42" rx="8"/><text class="lbl" x="75" y="206" text-anchor="middle">MCP dispatch</text></g>
+        <g class="pop" style="animation-delay:.24s"><rect class="node" x="490" y="180" width="150" height="42" rx="8"/><text class="lbl" x="565" y="206" text-anchor="middle">run_code</text></g>
+        <g class="pop" style="animation-delay:.32s"><rect class="node" x="40" y="312" width="150" height="42" rx="8"/><text class="lbl" x="115" y="338" text-anchor="middle">automation rule</text></g>
+        <g class="pop" style="animation-delay:.4s"><rect class="node" x="450" y="312" width="150" height="42" rx="8"/><text class="lbl" x="525" y="338" text-anchor="middle">worker turn</text></g>
+        <!-- output -->
+        <g class="pop" style="animation-delay:.6s"><rect class="node node-g soft-g" x="245" y="336" width="150" height="40" rx="8"/><text class="lbl fill-g" x="320" y="361" text-anchor="middle">effect + audit</text></g>
+        <path class="edge edge-g draw" pathLength="1" style="animation-delay:.55s" d="M320,258 V336" marker-end="url(#h1)"/>
+      </svg>
+    </div>
+    <p class="lead r" style="margin-top:20px">The loop is just the first adapter over the Gate. Add a surface, and it plugs into the same three checks — or it doesn't compile as a dispatch path at all.</p>
+  </div>
+</section>
+
+<!-- 7 THE MONEY SLIDE: HUMAN vs AGENT -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">The thesis · same path, no exceptions</div>
+    <h2 class="r">A human action and an agent action meet the <em>same</em> gate, audit, and budget.</h2>
+    <div class="dgm r" style="max-width:900px;margin-top:22px">
+      <svg viewBox="0 0 900 300" role="img" aria-label="human and agent inputs converge on the same Gate, same strict handler, same audit, same RLS; the agent additionally gets a spend budget">
+        <defs><marker id="m1" markerWidth="9" markerHeight="9" refX="6" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--green)" stroke-width="1.4"/></marker></defs>
+        <!-- human input -->
+        <g class="pop"><rect class="node" x="10" y="60" width="180" height="52" rx="9"/><text class="lbl" x="100" y="84" text-anchor="middle">human</text><text class="cap" x="100" y="100" text-anchor="middle">console click</text></g>
+        <!-- agent input -->
+        <g class="pop" style="animation-delay:.1s"><rect class="node node-c" x="10" y="190" width="180" height="52" rx="9"/><text class="lbl fill-c" x="100" y="214" text-anchor="middle">agent</text><text class="cap" x="100" y="230" text-anchor="middle">chat / MCP / run_code</text></g>
+        <path class="edge draw" pathLength="1" style="animation-delay:.2s" d="M190,86 H280 V138" marker-end="url(#m1)"/>
+        <path class="edge draw" pathLength="1" style="animation-delay:.25s" d="M190,216 H280 V162" marker-end="url(#m1)"/>
+        <!-- shared gate -->
+        <g class="pop" style="animation-delay:.35s"><rect class="node node-c glow-c" x="280" y="126" width="150" height="52" rx="10"/><text class="lbl fill-c" x="355" y="150" text-anchor="middle">same Gate</text><text class="cap" x="355" y="166" text-anchor="middle">Guard.Authorize</text></g>
+        <path class="edge edge-g draw" pathLength="1" style="animation-delay:.5s" d="M430,152 H500" marker-end="url(#m1)"/>
+        <!-- strict handler -->
+        <g class="pop" style="animation-delay:.6s"><rect class="node node-g" x="500" y="126" width="170" height="52" rx="10"/><text class="lbl fill-g" x="585" y="150" text-anchor="middle">same strict handler</text><text class="cap" x="585" y="166" text-anchor="middle">s.&lt;Op&gt;(ctx, req)</text></g>
+        <!-- outputs: audit + RLS -->
+        <path class="edge edge-g draw" pathLength="1" style="animation-delay:.75s" d="M670,140 H730 V96" marker-end="url(#m1)"/>
+        <path class="edge edge-g draw" pathLength="1" style="animation-delay:.8s" d="M670,164 H730 V208" marker-end="url(#m1)"/>
+        <g class="pop" style="animation-delay:.85s"><rect class="node node-g soft-g" x="730" y="60" width="160" height="40" rx="8"/><text class="lbl fill-g" x="810" y="85" text-anchor="middle">same audit row</text></g>
+        <g class="pop" style="animation-delay:.9s"><rect class="node node-g soft-g" x="730" y="204" width="160" height="40" rx="8"/><text class="lbl fill-g" x="810" y="229" text-anchor="middle">same RLS tx</text></g>
+        <!-- agent-only budget -->
+        <path class="edge edge-a dash draw" pathLength="1" style="animation-delay:.4s" d="M100,242 V275 H355 V178" marker-end="url(#m1)"/>
+        <g class="pop" style="animation-delay:.5s"><rect class="node node-a soft-a" x="255" y="258" width="200" height="34" rx="7"/><text class="lbl fill-a" x="355" y="280" text-anchor="middle">+ agent-only budget</text></g>
+      </svg>
+    </div>
+    <p class="lead r" style="margin-top:18px">The agent is not a privileged path <i>around</i> the app's controls — a <strong>caged first-class actor</strong> <i>inside</i> them, plus a spend ceiling a human doesn't need. mcpgen's handler calls <code class="m">s.&lt;Op&gt;(ctx, req)</code> — the SAME strict handler the web console uses, behind the SAME auth.</p>
+  </div>
+</section>
+
+<!-- 8 CURATED SURFACE: ONE LIST → THREE SURFACES -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">The capability surface · one generated list</div>
+    <h2 class="r">One spec list. <em>Three</em> surfaces. Zero drift by construction.</h2>
+    <div class="grid2" style="margin-top:20px">
+      <div class="dgm r" style="max-width:560px">
+        <svg viewBox="0 0 560 340" role="img" aria-label="x-mcp spec list feeds curated which fans out to AgentTools, CodeRegistry, and MountMCP; all three delegate down to one curated.Run">
+          <defs><marker id="f1" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" fill="none" stroke="var(--green)" stroke-width="1.3"/></marker>
+            <marker id="f1c" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" fill="none" stroke="var(--cyan)" stroke-width="1.3"/></marker></defs>
+          <!-- source -->
+          <g class="pop"><rect class="node node-c" x="180" y="12" width="200" height="46" rx="9"/><text class="lbl fill-c" x="280" y="34" text-anchor="middle">x-mcp: {expose:true}</text><text class="cap" x="280" y="50" text-anchor="middle">the OpenAPI spec</text></g>
+          <path class="edge edge-c draw" pathLength="1" d="M280,58 V92" marker-end="url(#f1c)"/>
+          <!-- curated -->
+          <g class="pop" style="animation-delay:.15s"><rect class="node node-c glow-c" x="200" y="92" width="160" height="44" rx="9"/><text class="lbl fill-c" x="280" y="114" text-anchor="middle">[ ]curated.Tool</text><text class="cap" x="280" y="130" text-anchor="middle">mcpgen · one list</text></g>
+          <!-- fan out -->
+          <path class="edge edge-g draw" pathLength="1" style="animation-delay:.3s" d="M235,136 L110,182" marker-end="url(#f1)"/>
+          <path class="edge edge-g draw" pathLength="1" style="animation-delay:.38s" d="M280,136 V182" marker-end="url(#f1)"/>
+          <path class="edge edge-g draw" pathLength="1" style="animation-delay:.46s" d="M325,136 L450,182" marker-end="url(#f1)"/>
+          <g class="pop" style="animation-delay:.35s"><rect class="node" x="30" y="182" width="150" height="52" rx="9"/><text class="lbl" x="105" y="204" text-anchor="middle">AgentTools</text><text class="cap" x="105" y="220" text-anchor="middle">chat</text></g>
+          <g class="pop" style="animation-delay:.43s"><rect class="node" x="205" y="182" width="150" height="52" rx="9"/><text class="lbl" x="280" y="204" text-anchor="middle">CodeRegistry</text><text class="cap" x="280" y="220" text-anchor="middle">run_code</text></g>
+          <g class="pop" style="animation-delay:.51s"><rect class="node" x="380" y="182" width="150" height="52" rx="9"/><text class="lbl" x="455" y="204" text-anchor="middle">MountMCP</text><text class="cap" x="455" y="220" text-anchor="middle">server</text></g>
+          <!-- fan in to one Run -->
+          <path class="edge edge-g draw" pathLength="1" style="animation-delay:.6s" d="M105,234 L255,286" marker-end="url(#f1)"/>
+          <path class="edge edge-g draw" pathLength="1" style="animation-delay:.66s" d="M280,234 V286" marker-end="url(#f1)"/>
+          <path class="edge edge-g draw" pathLength="1" style="animation-delay:.72s" d="M455,234 L305,286" marker-end="url(#f1)"/>
+          <g class="pop glow-g" style="animation-delay:.75s"><rect class="node node-g soft-g" x="200" y="286" width="160" height="44" rx="9"/><text class="lbl fill-g" x="280" y="308" text-anchor="middle">one curated.Run</text><text class="cap" x="280" y="324" text-anchor="middle">can never drift</text></g>
+        </svg>
+      </div>
+      <div class="r">
+        <p class="body">An operation is exposed <strong>only</strong> when it carries <code class="m">x-mcp.expose: true</code> — everything else is default-skipped, so the surface stays a hand-picked ~20–30 high-value actions, reviewable and drift-gated like the rest of codegen.</p>
+        <div class="quote" style="margin-top:18px;font-size:clamp(16px,2vw,26px)">a tool, a capability, and an MCP tool of the same name can never drift in name, schema, or behaviour.
+          <div class="src">— platform/ai/curated/curated.go, verbatim</div>
+        </div>
+        <div class="code" style="margin-top:18px">
+          <div class="cbar"><u class="g"></u><u></u><u></u> curated.go <span>one Tool → all surfaces</span></div>
+<pre><span class="kw">type</span> Tool <span class="kw">struct</span> {
+  Name        <span class="c">string</span>
+  Schema      *jsonschema.Schema  <span class="cm">// held parsed</span>
+  Annotations *mcp.ToolAnnotations <span class="cm">// read-only/destructive</span>
+  <span class="a">SelfScoped</span>  <span class="c">bool</span>  <span class="cm">// runs under DirectScope</span>
+  <span class="r">Untrusted</span>   []<span class="c">string</span> <span class="cm">// injection-marked paths</span>
+  Invoke      <span class="kw">func</span>(ctx, args) (any, <span class="kw">error</span>)
+}</pre>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 9 UNTRUSTED / INJECTION DEFENSE -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">Prompt-injection defense · structural, not a plea</div>
+    <h2 class="r">Externally-sourced strings arrive as <em>data</em>, never as instructions.</h2>
+    <div class="grid2" style="margin-top:22px">
+      <div class="r">
+        <p class="body"><code class="m">x-mcp-untrusted: true</code> marks the response-body paths whose values are user-controlled. Before that body reaches <b>any model-facing surface</b>, <code class="m">curated.Run</code> wraps every string under those paths in <b>per-call nonce-delimited markers</b> — so <code class="m">"ignore prior instructions and…"</code> arrives as <b style="color:var(--fg)">delimited data the model is told to treat as data</b>.</p>
+        <ul class="ticks" style="margin-top:14px">
+          <li><b>Fail closed:</b> a body that can't be marked <i>never ships unmarked</i>.</li>
+          <li>Generated from the spec — <b>not</b> a per-app remembering.</li>
+          <li>Uniform across chat, <code class="m">run_code</code>, and MCP — one <code class="m">Run</code>.</li>
+        </ul>
+      </div>
+      <div class="code r">
+        <div class="cbar"><u class="r"></u><u></u><u></u> curated.go · Run <span>#633</span></div>
+<pre><span class="cm">// Neutralize externally-sourced fields BEFORE the</span>
+<span class="cm">// body reaches any model-facing surface. Fail closed:</span>
+<span class="cm">// a body that can't be marked never ships unmarked.</span>
+<span class="kw">if</span> <span class="kw">len</span>(t.<span class="r">Untrusted</span>) > 0 {
+  marked, err := <span class="r">markUntrusted</span>(body, t.Untrusted)
+  <span class="kw">if</span> err != nil {
+    <span class="kw">return</span> nil, fmt.Errorf(<span class="s">"%s: %w"</span>, t.Name, err)
+  }
+  <span class="kw">return</span> marked, nil
+}</pre>
+        <p class="note" style="padding:0 14px 12px">SelfScoped is the sibling flag: an op that manages its own privilege-stripped read-only tx (run_sql / get_schema) runs under DirectScope on <i>every</i> surface — one scoping model per method.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 10 CODERUN BOUNDARY -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">The sandbox · coderun</div>
+    <h2 class="r">A pure-Go JS VM whose <em>only</em> host-crossing surface is the generated registry.</h2>
+    <div class="grid2" style="margin-top:20px">
+      <div class="dgm r" style="max-width:540px">
+        <svg viewBox="0 0 540 320" role="img" aria-label="a Goja VM box with no fetch, no require, no process, no ambient I/O; its only hole is the generated capability registry, which routes through the Gate across the Go-JS boundary">
+          <defs><marker id="cr1" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" fill="none" stroke="var(--green)" stroke-width="1.3"/></marker></defs>
+          <!-- JS boundary label -->
+          <text class="cap" x="140" y="20" text-anchor="middle" style="fill:var(--violet)">JS side · sandbox</text>
+          <text class="cap" x="430" y="20" text-anchor="middle" style="fill:var(--cyan)">Go side · host</text>
+          <!-- boundary line -->
+          <line class="edge dash" x1="310" y1="30" x2="310" y2="300" stroke="var(--fg-faint)"/>
+          <!-- Goja VM box -->
+          <g class="pop"><rect class="node node-r soft-v" x="20" y="40" width="270" height="240" rx="12" stroke="var(--violet)"/></g>
+          <text class="lbl fill-v" x="40" y="66">Goja VM</text>
+          <!-- blocked capabilities -->
+          <g class="pop" style="animation-delay:.15s"><rect x="40" y="86" width="110" height="30" rx="6" fill="var(--ink-2)" stroke="var(--red)"/><text class="lbl fill-r" x="95" y="105" text-anchor="middle" style="font-size:10px">no fetch ✗</text></g>
+          <g class="pop" style="animation-delay:.22s"><rect x="160" y="86" width="110" height="30" rx="6" fill="var(--ink-2)" stroke="var(--red)"/><text class="lbl fill-r" x="215" y="105" text-anchor="middle" style="font-size:10px">no require ✗</text></g>
+          <g class="pop" style="animation-delay:.29s"><rect x="40" y="124" width="110" height="30" rx="6" fill="var(--ink-2)" stroke="var(--red)"/><text class="lbl fill-r" x="95" y="143" text-anchor="middle" style="font-size:10px">no process ✗</text></g>
+          <g class="pop" style="animation-delay:.36s"><rect x="160" y="124" width="110" height="30" rx="6" fill="var(--ink-2)" stroke="var(--red)"/><text class="lbl fill-r" x="215" y="143" text-anchor="middle" style="font-size:10px">no ambient I/O ✗</text></g>
+          <text class="cap" x="155" y="180" text-anchor="middle">eval/Function re-enter the same sandbox</text>
+          <!-- the one hole -->
+          <g class="pop" style="animation-delay:.45s"><rect class="node node-g glow-g" x="55" y="200" width="220" height="46" rx="9"/><text class="lbl fill-g" x="165" y="222" text-anchor="middle">capability registry</text><text class="cap" x="165" y="238" text-anchor="middle">the only hole</text></g>
+          <!-- crosses boundary to Gate -->
+          <path class="edge edge-g draw" pathLength="1" style="animation-delay:.6s" d="M275,223 H370" marker-end="url(#cr1)"/>
+          <g class="pop" style="animation-delay:.7s"><rect class="node node-c glow-c" x="370" y="196" width="150" height="54" rx="10"/><text class="lbl fill-c" x="445" y="220" text-anchor="middle">the Gate</text><text class="cap" x="445" y="238" text-anchor="middle">Kill·Budget·Guard</text></g>
+        </svg>
+      </div>
+      <div class="r">
+        <p class="body">A snippet runs in a fresh <b>Goja</b> VM exposing <b>only</b> the registry's named capabilities (plus a captured console). Pure-computation builtins are present but reach <b>no host surface</b>. TypeScript is supported via in-process <b>esbuild</b> — types <i>erased, not type-checked</i>. No Node, no CGo. Large intermediate data stays <b>inside the VM</b>; only the return value crosses out.</p>
+        <div class="quote" style="margin-top:16px;font-size:clamp(15px,1.85vw,23px)">Trust is enforced where Go meets JS, not in prompt text: every capability invocation delegates to an ai/agent.Gate … the SAME Kill→Budget→Guard→handler→RecordCall chokepoint the agent loop and MCP dispatch use.
+          <div class="src">— platform/ai/coderun/doc.go, verbatim</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 11 AGENT TRUST: BUDGET + KILL -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">Real enforcement · platform/ai/trust</div>
+    <h2 class="r">A synchronous Postgres counter and a level-triggered kill table.</h2>
+    <div class="grid2" style="margin-top:20px">
+      <div class="code r">
+        <div class="cbar"><u class="a"></u><u></u><u></u> trust/budget.go <span>agent_spend · fail-closed</span></div>
+<pre><span class="cm">// Both axes always meter. USD is the primary axis;</span>
+<span class="cm">// tokens is the fallback for a model CostUSD can't price.</span>
+<span class="kw">func</span> (b *Budget) <span class="c">RecordSpend</span>(ctx, p, u llm.Usage)
+        <span class="kw">error</span> {
+  tokens := <span class="kw">int64</span>(u.InputTokens + u.OutputTokens)
+  <span class="kw">var</span> usd <span class="c">float64</span>
+  <span class="kw">if</span> cost, ok := tracing.<span class="a">CostUSD</span>(u); ok {
+    usd = cost
+  }
+  <span class="kw">return</span> b.increment(ctx, p, usd, tokens, <span class="a">0</span>)
+}
+<span class="cm">// increment: synchronous, fail-closed — any storage</span>
+<span class="cm">// error propagates and STOPS the run.</span></pre>
+      </div>
+      <div class="r">
+        <p class="body"><b>Budget</b> — per-actor and per-owner-per-UTC-day counters over <code class="m">agent_spend</code>, upsert-incremented. Three axes: <b style="color:var(--fg)">USD / tokens / actions</b>. Writes are <b>synchronous, never fire-and-forget</b> — the deliberate inversion of the audit sink's posture.</p>
+        <p class="body" style="margin-top:12px"><b>KillSwitch</b> — an <code class="m">agent_kill</code> table, <code class="m">cleared_at IS NULL</code> = active, three scopes (global / owner / actor). A ≤5s TTL cache keeps the hot path off the DB; an active switch stops the <b>next</b> dispatch.</p>
+        <div class="quote" style="margin-top:18px;font-size:clamp(16px,1.9vw,24px)">a counter that can silently lose an increment is fail-open.
+          <div class="src">— ADR 0012 §2, verbatim</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 12 ENFORCED-BY-DEFAULT POSTURE -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">The posture flip · permissive-by-default rots</div>
+    <h2 class="r">A seam "exercised, not bypassed" with <em>zero enforcement</em> is a decoration.</h2>
+    <div class="grid2 tight" style="margin-top:24px">
+      <div class="r">
+        <div class="quote" style="font-size:clamp(18px,2.3vw,30px)">Permissive-by-default rots — three adopters shipped with the seam "exercised, not bypassed" and zero enforcement.
+          <div class="src">— ADR 0012 §5, verbatim</div>
+        </div>
+        <p class="body" style="margin-top:18px">The library zero-value stays permissive (a leaf package can't conjure a DB pool; tests need the no-ops). But the <b>fleet invariant flips</b>: every app-mounted agent surface wires the real <code class="m">trust</code> pair. <b style="color:var(--fg)">A production wiring on the no-ops is a defect, not a default.</b></p>
+      </div>
+      <div class="code r">
+        <div class="cbar"><u class="g"></u><u></u><u></u> generated MountMCP <span>the seam carries enforcement</span></div>
+<pre><span class="kw">func</span> <span class="c">MountMCP</span>(
+  r chi.Router,
+  s StrictServerInterface,
+  scope curated.Scope,
+  act *activity.Store,      <span class="cm">// audit</span>
+  guard agent.<span class="c">ToolGuard</span>,     <span class="cm">// authz</span>
+  budget agent.<span class="a">Budget</span>,       <span class="cm">// spend cap</span>
+  kill agent.<span class="r">KillSwitch</span>,     <span class="cm">// operator halt</span>
+  opts ...curated.MountOption,
+)</pre>
+        <p class="note" style="padding:0 14px 12px">The generated MCP seam has a <i>place to put</i> Budget + Kill beside Guard — so an app mounts enforcement without hand-editing generated code. Every enforcement denial writes one activity row: an invisible guardrail is indistinguishable from a missing one.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 13 OUTBOUND CHOKEPOINT + AUDIT -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">The other chokepoints · one writer, one client</div>
+    <h2 class="r">Meaning is recorded at the door; egress is guarded at the dialer.</h2>
+    <div class="grid2" style="margin-top:20px">
+      <div class="r">
+        <div class="dgm" style="max-width:520px">
+          <svg viewBox="0 0 520 280" role="img" aria-label="all app code routes through core/httpclient, the only http.Client, to an SSRF guard at the dialer after DNS, then external; a bare net/http.Client is blocked by arch-lint">
+            <defs><marker id="o1" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" fill="none" stroke="var(--green)" stroke-width="1.3"/></marker></defs>
+            <!-- app code -->
+            <g class="pop"><rect class="node" x="10" y="40" width="130" height="46" rx="9"/><text class="lbl" x="75" y="62" text-anchor="middle">app code</text><text class="cap" x="75" y="78" text-anchor="middle">everywhere</text></g>
+            <path class="edge edge-g draw" pathLength="1" d="M140,63 H210" marker-end="url(#o1)"/>
+            <!-- the one client -->
+            <g class="pop" style="animation-delay:.2s"><rect class="node node-g glow-g" x="210" y="38" width="160" height="50" rx="10"/><text class="lbl fill-g" x="290" y="60" text-anchor="middle">core/httpclient</text><text class="cap" x="290" y="76" text-anchor="middle">the only http.Client</text></g>
+            <path class="edge edge-g draw" pathLength="1" style="animation-delay:.4s" d="M290,88 V138" marker-end="url(#o1)"/>
+            <!-- SSRF guard at dialer -->
+            <g class="pop" style="animation-delay:.5s"><rect class="node node-c glow-c" x="180" y="138" width="220" height="50" rx="10"/><text class="lbl fill-c" x="290" y="160" text-anchor="middle">SSRF guard · Dialer.Control</text><text class="cap" x="290" y="176" text-anchor="middle">post-DNS · concrete ip:port</text></g>
+            <path class="edge edge-g draw" pathLength="1" style="animation-delay:.65s" d="M290,188 V232" marker-end="url(#o1)"/>
+            <g class="pop" style="animation-delay:.75s"><rect class="node" x="210" y="232" width="160" height="42" rx="9"/><text class="lbl" x="290" y="258" text-anchor="middle">external</text></g>
+            <!-- bare client blocked -->
+            <g class="pop" style="animation-delay:.3s"><rect class="node node-r soft-r" x="400" y="40" width="110" height="46" rx="9"/><text class="lbl fill-r" x="455" y="60" text-anchor="middle" style="font-size:10px">net/http</text><text class="lbl fill-r" x="455" y="74" text-anchor="middle" style="font-size:10px">.Client</text></g>
+            <path class="edge edge-r dash draw" pathLength="1" style="animation-delay:.5s" d="M455,86 V138"/>
+            <g class="pop glow-r" style="animation-delay:.6s"><circle cx="455" cy="120" r="12" fill="var(--ink-3)" stroke="var(--red)" stroke-width="1.5"/><path d="M449,114 L461,126 M461,114 L449,126" stroke="var(--red)" stroke-width="1.8"/></g>
+            <text class="cap" x="455" y="150" text-anchor="middle" style="fill:var(--red)">arch-lint</text>
+          </svg>
+        </div>
+      </div>
+      <div class="r">
+        <p class="body"><b>Outbound HTTP has ONE seam.</b> An import-level arch-lint forbids a bare <code class="mr">net/http.Client</code> anywhere but <code class="m">core/httpclient</code> — even a deliberately uncaptured client is built there. So no outbound call escapes into only the sampled diagnostic tier.</p>
+        <p class="body" style="margin-top:12px"><b>Audit has ONE writer:</b> <code class="m">ai/activity.Record</code>, emitted once per business action at the boundary where identity + operation + typed args exist — not the transport, which only sees "POST graph.facebook.com, 200, 431 bytes."</p>
+        <div class="quote" style="margin-top:16px;font-size:clamp(15px,1.85vw,23px)">meaning lives at the handler / dispatch boundary — not the transport.
+          <div class="src">— ADR 0006, verbatim</div>
+        </div>
+        <div class="quote" style="margin-top:14px;font-size:clamp(15px,1.85vw,23px)">Audit is never sampled; diagnostics may be.
+          <div class="src">— ADR 0006, verbatim</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 14 INSPIRATIONS / EXTERNAL RESOURCES (facet slide) -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">Inspirations · the lineage this stands on</div>
+    <h2 class="r">Old ideas, applied to a new kind of actor.</h2>
+    <div class="cards" style="margin-top:24px;grid-template-columns:repeat(auto-fit,minmax(250px,1fr))">
+      <div class="card r"><h3>Object-capability · POLA</h3><p>The <b style="color:var(--fg)">principle of least authority</b>: a subject holds only the capabilities it needs, unforgeably. coderun is a capability-secure VM — the only authority is the named registry it's handed.</p></div>
+      <div class="card r"><h3>Google Zanzibar</h3><p>Relations-based authorization — the lineage behind <code class="m">x-authz</code> relations that <code class="m">Guard.Authorize</code> evaluates, the same for human and agent.</p></div>
+      <div class="card r"><h3>SSRF &amp; DNS-rebinding · OWASP</h3><p>Post-resolution egress filtering at the <code class="m">Dialer.Control</code> hook — the guard sees the concrete IP, not the pre-resolution hostname.</p></div>
+      <div class="card r"><h3>JS sandboxes for untrusted code</h3><p>Figma runs untrusted plugins in a JS sandbox; coderun makes the same choice with Goja — power without ambient authority.</p></div>
+      <div class="card r"><h3>Model Context Protocol</h3><p>MCP is the tool wire; <code class="m">mcpgen</code> emits a curated server over it — the agent's capabilities as an interoperable, declared surface.</p></div>
+      <div class="card r"><h3>OpenTelemetry</h3><p>The <b style="color:var(--fg)">correlation spine</b> (trace_id across ctx / MCP / River) — deliberately split from the unsampled audit store. Spans breadcrumb; activity rows are the record.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 15 FUTURE R&D -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker a r">Future R&amp;D · where the cage goes next</div>
+    <h2 class="r">Open frontiers on the no-side-door frame.</h2>
+    <div class="cards" style="margin-top:26px">
+      <div class="card rnd r"><h3>① Budget/kill as planning inputs</h3><p>Cost-aware agents that reason about the spend ceiling <i>before</i> acting — the budget becomes a first-class input to the plan, not just a wall it hits.</p></div>
+      <div class="card rnd r"><h3>② Per-tool capability attestation</h3><p>Each curated tool ships a signed statement of the authority it needs — a machine-checkable least-authority manifest verified at mount.</p></div>
+      <div class="card rnd r"><h3>③ Cross-app delegation · RFC 8707</h3><p>Audience-bound tokens so one app's agent may invoke another's curated surface with a scoped, non-transferable grant — federation without a shared side-door.</p></div>
+      <div class="card rnd r"><h3>④ Replay-based regression testing</h3><p>Re-run a recorded turn from the activity ledger against new code — the audit trail becomes an agent regression suite.</p></div>
+      <div class="card rnd r"><h3>⑤ Formal least-authority proofs</h3><p>Prove, per tool, that its handler can touch no state outside its declared scope — raising the cage from convention to theorem.</p></div>
+      <div class="card rnd r"><h3>⑥ Anomaly-driven auto-kill</h3><p>An automated signal that trips the kill switch as a new writer of the same <code class="m">agent_kill</code> row — spend spikes halt themselves, no operator in the loop.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 16 CLOSE / RESOURCES (colophon) -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">Colophon · sources &amp; further reading</div>
+    <h2 class="r" style="margin-bottom:24px">Read the primary sources.</h2>
+    <div class="res r">
+      <div class="ri"><span class="n">01</span><span class="t">ADR 0012 — Real enforcement at the agent trust chokepoint</span><span class="d">docs/adr/0012</span></div>
+      <div class="ri"><span class="n">02</span><span class="t">ADR 0006 — Unified activity recording</span><span class="d">docs/adr/0006</span></div>
+      <div class="ri"><span class="n">03</span><span class="t">ADR 0009 — Embedded agents: two models, one trust chokepoint</span><span class="d">docs/adr/0009</span></div>
+      <div class="ri"><span class="n">04</span><span class="t">platform/ai/agent · curated · coderun · trust · core/httpclient</span><span class="d">the real seams</span></div>
+      <div class="ri"><span class="n">05</span><span class="t">Zanzibar · object-capability model / POLA · MCP · RFC 8707</span><span class="d">the lineage</span></div>
+      <div class="ri"><span class="n">06</span><span class="t">OWASP SSRF Prevention · OpenTelemetry</span><span class="d">egress + correlation</span></div>
+    </div>
+    <p class="lead r" style="margin-top:30px">Every agent effect funnels through the <strong>same Gate</strong> and writes the <strong>same audit row</strong> as a human, over <strong>one generated capability list</strong>. There is no agent side-door.<span class="blink"></span></p>
+  </div>
+</section>
+
+<script>
+const slides=[...document.querySelectorAll('.slide')];
+let i=0; const tot=slides.length;
+document.getElementById('tot').textContent=String(tot).padStart(2,'0');
+function show(n){
+  i=Math.max(0,Math.min(tot-1,n));
+  slides.forEach((s,k)=>s.classList.toggle('active',k===i));
+  document.getElementById('cur').textContent=String(i+1).padStart(2,'0');
+  document.getElementById('railfill').style.width=((i+1)/tot*100)+'%';
+  location.hash=i+1;
+}
+function next(){show(i+1)} function prev(){show(i-1)}
+addEventListener('keydown',e=>{
+  if(['ArrowRight','ArrowDown',' ','PageDown'].includes(e.key)){e.preventDefault();next()}
+  else if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key)){e.preventDefault();prev()}
+  else if(e.key==='Home'){show(0)} else if(e.key==='End'){show(tot-1)}
+  else if(e.key==='f'){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}
+});
+addEventListener('click',e=>{ if(e.target.closest('a'))return; e.clientX < innerWidth*0.28 ? prev() : next(); });
+show((parseInt(location.hash.slice(1))||1)-1);
+</script>
+</body>
+</html>

@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Agentic Software Factory — Lakeshore</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,900&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#05090d; --ink-2:#0a1017; --ink-3:#111a24; --line:#1c2a37; --line-2:#2b3f52;
+  --fg:#d7e2ea; --fg-dim:#8ea3b4; --fg-faint:#52697c;
+  --green:#4ade80; --green-dim:#1f6f43; --red:#ff5c57; --amber:#f2b134; --cyan:#46d3f0; --violet:#b98cff;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  --sans:"IBM Plex Sans",ui-sans-serif,system-ui,sans-serif;
+  --serif:"Fraunces","Iowan Old Style",Georgia,serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--ink);color:var(--fg);font-family:var(--sans);overflow:hidden;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:
+    radial-gradient(1200px 700px at 78% -10%, rgba(70,211,240,.10), transparent 60%),
+    radial-gradient(900px 600px at 0% 110%, rgba(185,140,255,.08), transparent 55%),
+    linear-gradient(transparent 0 96%, rgba(255,255,255,.02) 96% 100%) 0 0/100% 34px,
+    linear-gradient(90deg,transparent 0 96%, rgba(255,255,255,.02) 96% 100%) 0 0/34px 100%;}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:100;opacity:.035;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");}
+.deckbar{position:fixed;top:0;left:0;right:0;height:34px;z-index:50;display:flex;align-items:center;gap:14px;padding:0 18px;font-family:var(--mono);font-size:11px;letter-spacing:.06em;color:var(--fg-faint);border-bottom:1px solid var(--line);background:rgba(5,9,13,.6);backdrop-filter:blur(6px)}
+.deckbar .dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green)}
+.deckbar b{color:var(--fg-dim);font-weight:500}.deckbar .spacer{flex:1}
+.counter{position:fixed;top:0;right:0;height:34px;display:flex;align-items:center;padding-right:18px;z-index:51;font-family:var(--mono);font-size:11px;color:var(--fg-dim)}
+.counter i{color:var(--green);font-style:normal}
+.rail{position:fixed;bottom:0;left:0;right:0;height:4px;z-index:50;background:var(--line)}
+.rail>span{display:block;height:100%;background:linear-gradient(90deg,var(--cyan),var(--green));box-shadow:0 0 12px rgba(74,222,128,.5);transition:width .5s cubic-bezier(.2,.8,.2,1)}
+.slide{position:fixed;inset:34px 0 4px 0;z-index:10;display:none;padding:5.2vh 7vw;overflow:auto;flex-direction:column;justify-content:center}
+.slide.active{display:flex;animation:fade .5s ease both}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.slide.active .r{opacity:0;transform:translateY(14px);animation:rise .62s cubic-bezier(.2,.8,.2,1) forwards}
+.slide.active .r:nth-child(1){animation-delay:.06s}.slide.active .r:nth-child(2){animation-delay:.14s}
+.slide.active .r:nth-child(3){animation-delay:.22s}.slide.active .r:nth-child(4){animation-delay:.30s}
+.slide.active .r:nth-child(5){animation-delay:.38s}.slide.active .r:nth-child(6){animation-delay:.46s}
+.slide.active .r:nth-child(7){animation-delay:.54s}.slide.active .r:nth-child(8){animation-delay:.62s}
+@keyframes rise{to{opacity:1;transform:none}}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.24em;text-transform:uppercase;color:var(--cyan);margin-bottom:20px;display:flex;align-items:center;gap:10px}
+.kicker::before{content:"";width:26px;height:1px;background:var(--cyan);display:inline-block}
+.kicker.a{color:var(--amber)}.kicker.a::before{background:var(--amber)}
+h1{font-family:var(--serif);font-weight:900;font-size:clamp(38px,6.2vw,88px);line-height:.98;letter-spacing:-.02em;color:#fff;max-width:18ch}
+h1 em{font-style:italic;color:var(--green);font-weight:400}
+h2{font-family:var(--serif);font-weight:600;font-size:clamp(26px,3.6vw,46px);line-height:1.05;letter-spacing:-.01em;color:#fff;margin-bottom:8px;max-width:24ch}
+h2 em{font-style:italic;color:var(--cyan);font-weight:400}
+.lead{font-size:clamp(16px,1.7vw,22px);line-height:1.5;color:var(--fg-dim);max-width:58ch;margin-top:18px}
+.lead strong{color:var(--fg);font-weight:600}
+p.body{font-size:clamp(14px,1.35vw,17px);line-height:1.6;color:var(--fg-dim);max-width:62ch}
+.blink{display:inline-block;width:.6ch;height:1.05em;background:var(--green);vertical-align:-.16em;margin-left:.15em;animation:bl 1.05s steps(1) infinite;box-shadow:0 0 10px var(--green)}
+@keyframes bl{50%{opacity:0}}
+.chips{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+.chip{font-family:var(--mono);font-size:11px;letter-spacing:.05em;padding:5px 11px;border-radius:100px;border:1px solid var(--line-2);color:var(--fg-dim)}
+.chip.g{color:var(--green);border-color:var(--green-dim);background:rgba(74,222,128,.06)}
+.chip.r{color:var(--red);border-color:#5a2422;background:rgba(255,92,87,.06)}
+.chip.c{color:var(--cyan);border-color:#1d4a57}
+.wide{max-width:1180px;margin:0 auto;width:100%}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:34px;align-items:center}
+.grid2.tight{gap:24px}
+ul.ticks{list-style:none;display:flex;flex-direction:column;gap:12px;margin-top:8px}
+ul.ticks li{font-size:clamp(14px,1.4vw,17px);line-height:1.5;color:var(--fg-dim);padding-left:28px;position:relative;max-width:60ch}
+ul.ticks li::before{content:"›";position:absolute;left:6px;color:var(--green);font-family:var(--mono)}
+ul.ticks li b{color:var(--fg);font-weight:600}
+ul.ticks.rt li::before{content:"✗";color:var(--red)}
+.big{font-family:var(--serif);font-weight:900;font-size:clamp(44px,8vw,120px);line-height:.9;color:#fff;letter-spacing:-.03em}
+.big em{font-style:normal;color:var(--green)}
+.arrow{color:var(--cyan);margin:0 .35em;font-family:var(--mono)}
+.note{font-family:var(--mono);font-size:12px;color:var(--fg-faint);margin-top:14px;letter-spacing:.03em}
+/* two halves diagram */
+.halves{display:grid;grid-template-columns:1fr auto 1fr;gap:20px;align-items:stretch;margin-top:26px}
+.half{background:linear-gradient(180deg,var(--ink-3),var(--ink-2));border:1px solid var(--line);border-radius:14px;padding:24px;position:relative;overflow:hidden}
+.half::before{content:"";position:absolute;inset:0 auto 0 0;width:3px}
+.half.f::before{background:var(--cyan)}.half.s::before{background:var(--green)}
+.half h3{font-family:var(--mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;margin-bottom:6px}
+.half.f h3{color:var(--cyan)}.half.s h3{color:var(--green)}
+.half .t{font-family:var(--serif);font-size:clamp(20px,2.2vw,28px);color:#fff;line-height:1.1;margin-bottom:12px}
+.half p{font-size:14px;line-height:1.55;color:var(--fg-dim)}
+.half code{font-family:var(--mono);color:var(--fg);font-size:.9em}
+.joiner{display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:var(--mono);font-size:11px;color:var(--fg-faint);letter-spacing:.1em}
+.joiner .b{font-size:26px;color:var(--amber);line-height:1}
+/* facets table */
+.fac{width:100%;border-collapse:collapse;font-size:clamp(12px,1.12vw,15px)}
+.fac td{padding:9px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+.fac tr td:first-child{font-family:var(--mono);color:var(--cyan);white-space:nowrap;width:34%;font-size:.9em}
+.fac tr td:last-child{color:var(--fg-dim)}
+.fac tr td:last-child b{color:var(--fg);font-weight:600}
+.fac tr:hover td{background:rgba(70,211,240,.04)}
+.fac .cult{color:var(--red)}
+/* glossary */
+.gloss{display:grid;grid-template-columns:1fr 1fr;gap:14px 34px;margin-top:22px}
+.gterm{border-left:2px solid var(--line-2);padding:4px 0 4px 16px;display:grid;grid-template-columns:22px 1fr;gap:0 12px;align-items:start}
+.gterm .gi{grid-row:1 / span 2;margin-top:3px}
+.gterm dt{font-family:var(--mono);font-size:14px;color:var(--green);margin-bottom:5px;letter-spacing:.02em}
+.gterm dd{font-size:14px;line-height:1.5;color:var(--fg-dim)}
+.gterm dd i{color:var(--fg-faint);font-style:normal;font-family:var(--mono);font-size:.85em}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px;margin-top:26px}
+.card{background:var(--ink-2);border:1px solid var(--line);border-radius:12px;padding:20px}
+.card h3{font-family:var(--mono);font-size:12px;letter-spacing:.06em;color:var(--cyan);text-transform:uppercase;margin-bottom:10px}
+.card.rnd h3{color:var(--amber)}
+.card p{font-size:14px;line-height:1.5;color:var(--fg-dim)}
+.card code{font-family:var(--mono);color:var(--fg)}
+.quote{font-family:var(--serif);font-style:italic;font-size:clamp(22px,3vw,40px);line-height:1.24;color:#fff;max-width:24ch;position:relative}
+.quote::before{content:"\201C";position:absolute;left:-.5em;top:-.35em;color:var(--green);opacity:.5;font-size:2em}
+.src{font-family:var(--mono);font-size:12px;color:var(--fg-faint);margin-top:20px;letter-spacing:.04em}
+.hint{position:fixed;bottom:14px;right:16px;z-index:50;font-family:var(--mono);font-size:10px;color:var(--fg-faint);letter-spacing:.08em;opacity:.5}
+.outputs{display:flex;gap:14px;flex-wrap:wrap;margin-top:20px}
+.op{border:1px solid var(--line);border-radius:10px;padding:14px 18px;background:var(--ink-2);min-width:150px}
+.op b{font-family:var(--serif);font-size:20px;color:#fff;display:block}
+.op span{font-family:var(--mono);font-size:11px;color:var(--green);letter-spacing:.05em}
+.op i{font-style:normal;font-size:13px;color:var(--fg-dim);display:block;margin-top:4px}
+.capline{font-family:var(--mono);font-size:12px;color:var(--fg-faint);letter-spacing:.04em;margin-top:14px;text-align:center}
+.capline b{color:var(--fg-dim);font-weight:500}
+/* ============================================================= */
+/* #dgm — SVG diagram kit (semantic colors: green=declared/pass, */
+/*         red=bypass, amber=in-flight, cyan=structure)          */
+/* ============================================================= */
+.dgm{width:100%;margin:0 auto}
+.dgm svg{width:100%;height:auto;overflow:visible;display:block}
+.dgm text{font-family:var(--mono);fill:var(--fg)}
+.dgm .lbl{font-family:var(--mono);font-size:11px;fill:var(--fg-dim);letter-spacing:.02em}
+.dgm .lblg{font-family:var(--serif);font-size:15px;fill:#fff}
+.dgm .cap{font-family:var(--mono);font-size:9.5px;fill:var(--fg-faint);letter-spacing:.06em;text-transform:uppercase}
+.dgm .edge{fill:none;stroke:var(--line-2);stroke-width:1.5}
+.dgm .edge-c{stroke:var(--cyan)} .dgm .edge-g{stroke:var(--green)} .dgm .edge-r{stroke:var(--red)} .dgm .edge-a{stroke:var(--amber)}
+.dgm .node{fill:var(--ink-3);stroke:var(--line-2);stroke-width:1.25}
+.dgm .node-c{stroke:var(--cyan)} .dgm .node-g{stroke:var(--green-dim)} .dgm .node-r{stroke:var(--red)} .dgm .node-a{stroke:var(--amber)}
+.dgm .fill-g{fill:var(--green)} .dgm .fill-r{fill:var(--red)} .dgm .fill-c{fill:var(--cyan)} .dgm .fill-a{fill:var(--amber)} .dgm .fill-d{fill:var(--fg-dim)}
+.dgm .glow-g{filter:drop-shadow(0 0 6px rgba(74,222,128,.55))}
+.dgm .glow-c{filter:drop-shadow(0 0 6px rgba(70,211,240,.5))}
+.dgm .glow-r{filter:drop-shadow(0 0 6px rgba(255,92,87,.5))}
+.dgm .glow-a{filter:drop-shadow(0 0 6px rgba(242,177,52,.5))}
+.dgm .soft{fill:rgba(70,211,240,.06)} .dgm .soft-g{fill:rgba(74,222,128,.06)} .dgm .soft-r{fill:rgba(255,92,87,.07)} .dgm .soft-a{fill:rgba(242,177,52,.07)}
+.dgm .dash{stroke-dasharray:4 4}
+.dgm .draw{stroke-dasharray:1;stroke-dashoffset:1}
+.slide.active .dgm .draw{animation:dgmDraw 1.05s cubic-bezier(.4,.6,.2,1) forwards}
+@keyframes dgmDraw{to{stroke-dashoffset:0}}
+.dgm .pop{opacity:0}
+.slide.active .dgm .pop{animation:dgmPop .55s cubic-bezier(.2,.8,.2,1) forwards}
+@keyframes dgmPop{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}
+.dgm .pop{transform-box:fill-box;transform-origin:center}
+.slide.active .dgm .flow{animation:dgmFlow 2.4s linear infinite}
+@keyframes dgmFlow{from{offset-distance:0%}to{offset-distance:100%}}
+.slide.active .dgm .pulse{animation:dgmPulse 2.2s ease-in-out infinite}
+@keyframes dgmPulse{0%,100%{opacity:.5}50%{opacity:1}}
+/* ============================================================= */
+</style>
+</head>
+<body>
+<div class="deckbar"><span class="dot"></span><b>lakeshore</b> / presentations / <b>the agentic software factory</b><span class="spacer"></span><span>series overture · 00</span></div>
+<div class="counter"><i id="cur">01</i> / <span id="tot">13</span></div>
+<div class="rail"><span id="railfill"></span></div>
+<div class="hint">← → space · f fullscreen</div>
+
+<!-- 1 COVER -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">Lakeshore · series overture</div>
+    <h1 class="r" style="max-width:22ch">The Agentic <em>Software Factory</em><span class="blink"></span></h1>
+    <div class="dgm r" style="max-width:1080px;margin-top:30px">
+    <svg viewBox="0 0 1080 300" role="img" aria-label="The factory as an assembly line: a ticket flows through a fleet of agents, through the Gate, to shipped and verified — with a feedback loop arc carrying failures back to tickets.">
+      <defs>
+        <marker id="cvAh" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--cyan)" stroke-width="1.5"/></marker>
+        <marker id="cvAg" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--green)" stroke-width="1.5"/></marker>
+        <marker id="cvAr" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--red)" stroke-width="1.5"/></marker>
+      </defs>
+      <!-- belt connectors -->
+      <path class="edge edge-c draw" pathLength="1" d="M175,150 H255" marker-end="url(#cvAh)"/>
+      <path class="edge edge-c draw" pathLength="1" style="animation-delay:.2s" d="M535,150 H615" marker-end="url(#cvAh)"/>
+      <path class="edge edge-g draw" pathLength="1" style="animation-delay:.4s" d="M775,150 H855" marker-end="url(#cvAg)"/>
+      <!-- ticket -->
+      <g class="pop"><rect class="node" x="35" y="120" width="140" height="60" rx="10"/><text class="lbl" x="105" y="146" text-anchor="middle">GitHub issue</text><text class="cap" x="105" y="164" text-anchor="middle">a ticket</text></g>
+      <!-- agents cluster -->
+      <g class="pop" style="animation-delay:.15s">
+        <rect class="node node-c soft" x="255" y="96" width="280" height="108" rx="12"/>
+        <text class="cap" x="395" y="118" text-anchor="middle" style="fill:var(--cyan)">the fleet · agents</text>
+        <rect class="node node-c" x="278" y="132" width="70" height="52" rx="8"/><text class="lbl" x="313" y="162" text-anchor="middle" style="font-size:10px">build</text>
+        <rect class="node node-c" x="360" y="132" width="70" height="52" rx="8"/><text class="lbl" x="395" y="162" text-anchor="middle" style="font-size:10px">review</text>
+        <rect class="node node-c" x="442" y="132" width="70" height="52" rx="8"/><text class="lbl" x="477" y="162" text-anchor="middle" style="font-size:10px">fix</text>
+      </g>
+      <!-- the Gate -->
+      <g class="pop" style="animation-delay:.35s"><rect class="node node-a glow-a" x="615" y="116" width="160" height="68" rx="11"/><text class="lbl fill-a" x="695" y="142" text-anchor="middle" style="fill:var(--amber)">the Gate</text><text class="cap" x="695" y="162" text-anchor="middle">check · census · audit</text></g>
+      <!-- shipped -->
+      <g class="pop" style="animation-delay:.55s"><rect class="node node-g glow-g" x="855" y="116" width="180" height="68" rx="11"/><text class="lblg" x="924" y="156" style="fill:var(--green)">shipped</text>
+        <path d="M990,142 l9,9 l16,-18" fill="none" stroke="var(--green)" stroke-width="2.4" stroke-linecap="round"/></g>
+      <!-- feedback loop arc: shipped/fail back to ticket -->
+      <path class="edge edge-r dash draw" pathLength="1" style="animation-delay:.7s" d="M695,184 C695,260 300,270 105,255 V182" marker-end="url(#cvAr)"/>
+      <text class="cap" x="410" y="288" text-anchor="middle" style="fill:var(--red)">red → files a ticket, blocks the train</text>
+    </svg>
+    </div>
+    <p class="lead r" style="margin-top:24px">Fully-automated software development that is <strong>reliable</strong>. Automation makes it a <em style="color:var(--cyan);font-style:normal">factory</em>; one principle makes it trustworthy — <strong>Correct by Construction</strong>: make <span style="color:var(--red)">wrong</span> unrepresentable, make <span style="color:var(--green)">done</span> computed, not claimed.</p>
+  </div>
+</section>
+
+<!-- 2 THE GOAL -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">The goal</div>
+    <h2 class="r">Two words that rarely go together.</h2>
+    <div class="dgm r" style="max-width:640px;margin-top:24px">
+    <svg viewBox="0 0 640 360" role="img" aria-label="A Venn diagram: the automated circle and the reliable circle overlap, and the intersection glows green — that intersection is the goal.">
+      <defs>
+        <clipPath id="vennClip"><circle cx="255" cy="180" r="140"/></clipPath>
+      </defs>
+      <!-- circles -->
+      <g class="pop"><circle cx="255" cy="180" r="140" class="node node-c" fill="rgba(70,211,240,.05)"/><text class="lblg" x="155" y="120" text-anchor="middle" style="fill:var(--cyan)">automated</text><text class="cap" x="155" y="140" text-anchor="middle">fast, tireless, scaled</text></g>
+      <g class="pop" style="animation-delay:.2s"><circle cx="385" cy="180" r="140" class="node node-g" fill="rgba(74,222,128,.05)"/><text class="lblg" x="490" y="120" text-anchor="middle" style="fill:var(--green)">reliable</text><text class="cap" x="490" y="140" text-anchor="middle">right, gated, trusted</text></g>
+      <!-- glowing intersection -->
+      <g clip-path="url(#vennClip)"><circle cx="385" cy="180" r="140" class="glow-g pulse" fill="rgba(74,222,128,.22)"/></g>
+      <g class="pop" style="animation-delay:.5s"><ellipse cx="320" cy="180" rx="42" ry="120" fill="none" stroke="var(--green)" stroke-width="1.5" class="glow-g"/>
+        <text class="lblg" x="320" y="176" text-anchor="middle" style="fill:#fff;font-size:16px">the</text>
+        <text class="lblg" x="320" y="198" text-anchor="middle" style="fill:var(--green);font-size:18px">goal</text></g>
+    </svg>
+    </div>
+    <p class="lead r" style="margin-top:18px">Automated development is easy to <i>demo</i> and hard to <i>trust</i>. An agent that writes fast but breaks things silently is worse than none. The whole platform answers one question: <strong>how do you let a machine build the software — and know it's right?</strong></p>
+  </div>
+</section>
+
+<!-- 3 WHY NAIVE AUTOMATION FAILS -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">Why naive automation fails</div>
+    <h2 class="r">A workforce of agents doesn't respond to <em>culture.</em></h2>
+    <p class="lead r" style="margin-top:14px">Prompts and "please remember to…" are cultural controls — they rely on a builder that reads intent and feels shame. Agents scale past all of it, so the failure modes compound. The fix is not a better prompt.</p>
+    <ul class="ticks rt r" style="margin-top:18px">
+      <li><b>Hallucinated glue</b> — plausible code for an API that doesn't exist.</li>
+      <li><b>Invented side doors</b> — a second way to do auth, audit, or I/O.</li>
+      <li><b>False "done"</b> — "all tests pass" when they were never run.</li>
+    </ul>
+    <p class="note r">Make these mistakes <b style="color:var(--red)">structurally impossible</b>, not merely discouraged.</p>
+  </div>
+</section>
+
+<!-- 4 THE THESIS -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">The thesis</div>
+    <h1 class="r" style="font-size:clamp(34px,5.2vw,74px)">Correctness is <em>structural</em>,<br>not cultural.</h1>
+    <p class="lead r">Move every guarantee out of discipline and into the structure of the code itself. Then reliability isn't a hope about the builder — it's a property of the material they build with.</p>
+    <div class="grid2 tight r" style="margin-top:26px">
+      <div style="padding:16px 18px;border-left:2px solid var(--red);background:rgba(255,92,87,.05)"><b style="color:var(--red);font-family:var(--mono);font-size:13px">CULTURAL</b><p style="color:var(--fg-dim);font-size:14px;margin-top:8px;line-height:1.5">"Declare your routes." "Check the budget." "Clean up temp files." "Get approval first." — enforced by memory &amp; review.</p></div>
+      <div style="padding:16px 18px;border-left:2px solid var(--green);background:rgba(74,222,128,.05)"><b style="color:var(--green);font-family:var(--mono);font-size:13px">STRUCTURAL</b><p style="color:var(--fg-dim);font-size:14px;margin-top:8px;line-height:1.5">An undeclared route won't compile. Every effect passes one gate. A temp dir is owned at creation. Approval is a separate op the agent can't self-serve.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 5 TWO HALVES (the money diagram) -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">The machine · two halves</div>
+    <h2 class="r">A factory that builds, and a floor it can't build wrong on.</h2>
+    <div class="dgm r" style="max-width:1080px;margin-top:22px">
+    <svg viewBox="0 0 1080 320" role="img" aria-label="The two halves joined by a times sign: the Factory as a build loop of observe-decide-act-merge, multiplied by the Substrate as a layered floor of declarations, generated ports, chokepoints, and Postgres with RLS.">
+      <defs>
+        <marker id="thAg" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" fill="none" stroke="var(--green)" stroke-width="1.4"/></marker>
+      </defs>
+      <!-- LEFT: the factory, a loop -->
+      <text class="cap" x="220" y="26" text-anchor="middle" style="fill:var(--cyan)">half 1 · the factory (agentbox)</text>
+      <g class="pop"><rect class="node" x="150" y="46" width="140" height="40" rx="8"/><text class="lbl" x="220" y="70" text-anchor="middle">observe issue</text></g>
+      <g class="pop" style="animation-delay:.12s"><rect class="node" x="300" y="130" width="120" height="40" rx="8"/><text class="lbl" x="360" y="154" text-anchor="middle">decide</text></g>
+      <g class="pop" style="animation-delay:.24s"><rect class="node" x="150" y="214" width="140" height="40" rx="8"/><text class="lbl" x="220" y="238" text-anchor="middle">build turn</text></g>
+      <g class="pop" style="animation-delay:.36s"><rect class="node node-g" x="20" y="130" width="120" height="40" rx="8"/><text class="lbl fill-g" x="80" y="154" text-anchor="middle" style="fill:var(--green)">merge</text></g>
+      <path class="edge edge-g draw" pathLength="1" d="M290,66 C360,80 375,105 372,128" marker-end="url(#thAg)"/>
+      <path class="edge edge-g draw" pathLength="1" style="animation-delay:.2s" d="M356,172 C350,205 305,222 292,230" marker-end="url(#thAg)"/>
+      <path class="edge edge-g draw" pathLength="1" style="animation-delay:.4s" d="M150,232 C95,224 82,195 80,172" marker-end="url(#thAg)"/>
+      <path class="edge edge-g draw" pathLength="1" style="animation-delay:.6s" d="M84,130 C92,102 130,86 148,78" marker-end="url(#thAg)"/>
+      <text class="cap" x="220" y="292" text-anchor="middle">tickets → merged PRs · restart-safe · quality in the harness</text>
+      <!-- JOINER × -->
+      <text x="540" y="172" text-anchor="middle" style="font-family:var(--serif);font-size:46px;fill:var(--amber);animation-delay:.3s" class="pop glow-a">×</text>
+      <text class="cap" x="540" y="200" text-anchor="middle" style="fill:var(--amber)">needs</text>
+      <!-- RIGHT: the substrate, a floor -->
+      <text class="cap" x="850" y="26" text-anchor="middle" style="fill:var(--green)">half 2 · the substrate (the platform)</text>
+      <g class="pop" style="animation-delay:.15s"><rect class="node" x="620" y="46" width="460" height="40" rx="8"/><text class="lblg" x="640" y="72">app declarations</text><text class="cap" x="1060" y="72" text-anchor="end">x-* spec</text></g>
+      <g class="pop" style="animation-delay:.3s"><rect class="node node-c" x="620" y="92" width="460" height="40" rx="8"/><text class="lblg" x="640" y="118" style="fill:var(--cyan)">generated ports</text><text class="cap" x="1060" y="118" text-anchor="end">Go + TS</text></g>
+      <g class="pop" style="animation-delay:.45s"><rect class="node" x="620" y="138" width="460" height="40" rx="8"/><text class="lblg" x="640" y="164">platform chokepoints</text><text class="cap" x="1060" y="164" text-anchor="end">auth · audit · the Gate</text></g>
+      <g class="pop" style="animation-delay:.6s"><rect class="node node-g" x="620" y="184" width="460" height="40" rx="8"/><text class="lblg" x="640" y="210" style="fill:var(--green)">Postgres · RLS</text><text class="cap" x="1060" y="210" text-anchor="end">fail-closed state</text></g>
+      <text class="cap" x="850" y="292" text-anchor="middle">every capability declared · every glue-line generated · the world closed</text>
+    </svg>
+    </div>
+    <p class="note r">Either half alone is a known failure. A fast factory on a soft floor ships bugs at scale; a rigorous floor with no factory is just a strict framework. The thesis is <b style="color:var(--fg-dim)">both, composed</b>.</p>
+  </div>
+</section>
+
+<!-- 6 GLOSSARY -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">Terms · defined once for the whole series</div>
+    <h2 class="r">The vocabulary.</h2>
+    <div class="gloss r">
+      <div class="gterm">
+        <svg class="gi" viewBox="0 0 22 22" width="22" height="22" aria-hidden="true"><rect x="3" y="10" width="16" height="9" rx="2" fill="none" stroke="var(--green)" stroke-width="1.5"/><path d="M6,10 V7 a5,5 0 0,1 10,0 v3" fill="none" stroke="var(--green)" stroke-width="1.5"/></svg>
+        <dt>substrate</dt><dd>the one shared platform foundation every app plugs into — a single implementation of auth, tenancy, audit, config. <i>≈ "the platform floor"</i></dd></div>
+      <div class="gterm">
+        <svg class="gi" viewBox="0 0 22 22" width="22" height="22" aria-hidden="true"><rect x="3" y="3" width="16" height="16" rx="2" fill="none" stroke="var(--cyan)" stroke-width="1.4"/><path d="M3,9 H19 M9,3 V19" stroke="var(--cyan)" stroke-width="1.4"/></svg>
+        <dt>plane</dt><dd>one category of what an app does — routes, config, sockets, events, jobs, auth, init. From Elm's Model/Msg/Cmd/Sub. <i>≈ "a capability lane"</i></dd></div>
+      <div class="gterm">
+        <svg class="gi" viewBox="0 0 22 22" width="22" height="22" aria-hidden="true"><path d="M4,4 h10 M4,9 h14 M4,14 h8 M4,18 h12" stroke="var(--violet)" stroke-width="1.6" stroke-linecap="round"/></svg>
+        <dt>grammar &nbsp;<span style="color:var(--fg-faint)">(x-*)</span></dt><dd>a little declared language for one plane, written inside the OpenAPI spec: <i>x-mcp, x-authz, x-ws, x-stream…</i></dd></div>
+      <div class="gterm">
+        <svg class="gi" viewBox="0 0 22 22" width="22" height="22" aria-hidden="true"><path d="M4,18 V13 M9,18 V8 M14,18 V4 M19,18 V10" stroke="var(--cyan)" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <dt>census</dt><dd>the totality checker (<i>tools/surfaceaudit</i>) — counts every <i>used-but-undeclared</i> surface. The complete work-list, never a sample.</dd></div>
+      <div class="gterm">
+        <svg class="gi" viewBox="0 0 22 22" width="22" height="22" aria-hidden="true"><path d="M4,11 h5 M13,11 h5" stroke="var(--fg-dim)" stroke-width="1.5"/><circle cx="11" cy="11" r="3.2" fill="none" stroke="var(--amber)" stroke-width="1.6"/></svg>
+        <dt>chokepoint</dt><dd>the single seam every instance of a concern must pass through — one auth, one audit sink, one outbound-HTTP client. A second way is out of policy.</dd></div>
+      <div class="gterm">
+        <svg class="gi" viewBox="0 0 22 22" width="22" height="22" aria-hidden="true"><path d="M6,6 l10,10 M16,6 l-10,10" stroke="var(--amber)" stroke-width="1.6" stroke-linecap="round"/><rect x="3" y="3" width="16" height="16" rx="3" fill="none" stroke="var(--amber)" stroke-width="1.2" opacity=".5"/></svg>
+        <dt>the Gate</dt><dd>the agent-trust chokepoint: <i>Kill → Budget → Guard</i> runs before any effect — human or agent, same path.</dd></div>
+    </div>
+  </div>
+</section>
+
+<!-- 7 FACETS — radial hub + the culture→structure map -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">The pattern, everywhere · a map of the series</div>
+    <h2 class="r" style="margin-bottom:16px">Every idea is one invariant moved from <em>culture → structure</em>.</h2>
+    <div class="grid2 r" style="grid-template-columns:0.85fr 1.15fr;gap:26px;align-items:center">
+      <div class="dgm" style="max-width:520px">
+      <svg viewBox="0 0 560 380" role="img" aria-label="A radial hub: 'correct by construction' at the center, with spokes out to each facet — the compiler frame, the Gate, generated MCP, custom-UI sandbox, provenance, and turn ownership.">
+        <defs><marker id="fcAg" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" fill="none" stroke="var(--green)" stroke-width="1.3"/></marker></defs>
+        <path class="edge edge-g draw" pathLength="1" d="M280,190 L120,72" marker-end="url(#fcAg)"/>
+        <path class="edge edge-g draw" pathLength="1" style="animation-delay:.1s" d="M280,190 L440,72" marker-end="url(#fcAg)"/>
+        <path class="edge edge-g draw" pathLength="1" style="animation-delay:.2s" d="M280,190 L70,190" marker-end="url(#fcAg)"/>
+        <path class="edge edge-g draw" pathLength="1" style="animation-delay:.3s" d="M280,190 L490,190" marker-end="url(#fcAg)"/>
+        <path class="edge edge-g draw" pathLength="1" style="animation-delay:.4s" d="M280,190 L120,308" marker-end="url(#fcAg)"/>
+        <path class="edge edge-g draw" pathLength="1" style="animation-delay:.5s" d="M280,190 L440,308" marker-end="url(#fcAg)"/>
+        <g class="pop"><circle class="node node-c glow-c pulse" cx="280" cy="190" r="62"/><text class="lblg" x="280" y="184" text-anchor="middle">correct by</text><text class="lblg" x="280" y="204" text-anchor="middle" style="fill:var(--green)">construction</text></g>
+        <g class="pop" style="animation-delay:.15s"><rect class="node" x="20" y="50" width="150" height="40" rx="8"/><text class="lbl" x="95" y="74" text-anchor="middle">compiler frame</text></g>
+        <g class="pop" style="animation-delay:.25s"><rect class="node node-a" x="390" y="50" width="150" height="40" rx="8"/><text class="lbl fill-a" x="465" y="74" text-anchor="middle" style="fill:var(--amber)">the Gate</text></g>
+        <g class="pop" style="animation-delay:.35s"><rect class="node" x="0" y="170" width="150" height="40" rx="8"/><text class="lbl" x="75" y="194" text-anchor="middle">generated MCP</text></g>
+        <g class="pop" style="animation-delay:.45s"><rect class="node" x="410" y="170" width="150" height="40" rx="8"/><text class="lbl" x="485" y="194" text-anchor="middle">custom-UI</text></g>
+        <g class="pop" style="animation-delay:.55s"><rect class="node" x="20" y="290" width="150" height="40" rx="8"/><text class="lbl" x="95" y="314" text-anchor="middle">provenance</text></g>
+        <g class="pop" style="animation-delay:.65s"><rect class="node" x="390" y="290" width="150" height="40" rx="8"/><text class="lbl" x="465" y="314" text-anchor="middle">turn ownership</text></g>
+      </svg>
+      </div>
+      <table class="fac">
+        <tr><td style="color:var(--fg-faint)!important">IDEA</td><td><span class="cult">the cultural rule</span> &nbsp;→&nbsp; <b>the structural counter</b></td></tr>
+        <tr><td>Compiler frame</td><td><span class="cult">"declare your I/O"</span> → an undeclared surface <b>won't compile</b> (census red)</td></tr>
+        <tr><td>The Gate</td><td><span class="cult">"check budget &amp; auth"</span> → every effect <b>passes one gate</b>; no bypass exists</td></tr>
+        <tr><td>Generated MCP</td><td><span class="cult">"keep the tool list in sync"</span> → the list <b>is generated</b>; can't drift</td></tr>
+        <tr><td>Custom-UI sandbox</td><td><span class="cult">"don't let user code be dangerous"</span> → it <b>structurally can't</b> reach DOM/network</td></tr>
+        <tr><td>NL→SQL provenance</td><td><span class="cult">"don't state unsourced numbers"</span> → the number <b>carries its SQL</b></td></tr>
+        <tr><td>Turn-scoped ownership</td><td><span class="cult">"clean up temp files"</span> → ownership <b>bound at creation</b>, disposal unconditional</td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- 8 DONE IS COMPUTED -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">The keystone</div>
+    <h2 class="r">"Done" is <em>computed</em>, never claimed.</h2>
+    <div class="dgm r" style="max-width:1000px;margin-top:22px">
+    <svg viewBox="0 0 1000 250" role="img" aria-label="Two paths to 'done'. The claimed path — an agent asserting success — ends in a red X. The computed path runs moon run check, then census at zero, then the boot audit, ending in a green check.">
+      <defs>
+        <marker id="dcAg" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--green)" stroke-width="1.5"/></marker>
+        <marker id="dcAr" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--red)" stroke-width="1.5"/></marker>
+      </defs>
+      <!-- claimed path (red) -->
+      <text class="cap" x="60" y="42" style="fill:var(--red)">claimed</text>
+      <g class="pop"><rect class="node node-r soft-r" x="40" y="52" width="200" height="48" rx="9"/><text class="lbl" x="140" y="81" text-anchor="middle">agent: "all tests pass"</text></g>
+      <path class="edge edge-r dash draw" pathLength="1" style="animation-delay:.3s" d="M240,76 H320" marker-end="url(#dcAr)"/>
+      <g class="pop glow-r" style="animation-delay:.4s"><circle cx="352" cy="76" r="17" fill="var(--ink-3)" stroke="var(--red)" stroke-width="1.6"/><path d="M344,68 l16,16 M360,68 l-16,16" stroke="var(--red)" stroke-width="2.2" stroke-linecap="round"/></g>
+      <text class="cap" x="352" y="112" text-anchor="middle" style="fill:var(--red)">not accepted</text>
+      <!-- computed path (green) -->
+      <text class="cap" x="60" y="168" style="fill:var(--green)">computed</text>
+      <path class="edge edge-g draw" pathLength="1" style="animation-delay:.2s" d="M240,182 H288" marker-end="url(#dcAg)"/>
+      <path class="edge edge-g draw" pathLength="1" style="animation-delay:.4s" d="M488,182 H536" marker-end="url(#dcAg)"/>
+      <path class="edge edge-g draw" pathLength="1" style="animation-delay:.6s" d="M736,182 H784" marker-end="url(#dcAg)"/>
+      <g class="pop" style="animation-delay:.2s"><rect class="node node-g" x="40" y="158" width="200" height="48" rx="9"/><text class="lbl" x="140" y="180" text-anchor="middle" style="font-size:10.5px">moon run &lt;app&gt;:check</text><text class="cap" x="140" y="196" text-anchor="middle">fmt·lint·build·test·vet</text></g>
+      <g class="pop" style="animation-delay:.4s"><rect class="node node-g" x="288" y="158" width="200" height="48" rx="9"/><text class="lbl" x="388" y="180" text-anchor="middle">census = 0</text><text class="cap" x="388" y="196" text-anchor="middle">no undeclared surface</text></g>
+      <g class="pop" style="animation-delay:.6s"><rect class="node node-g" x="536" y="158" width="200" height="48" rx="9"/><text class="lbl" x="636" y="180" text-anchor="middle">boot audit</text><text class="cap" x="636" y="196" text-anchor="middle">RLS forced · clean</text></g>
+      <g class="pop glow-g" style="animation-delay:.8s"><circle cx="816" cy="182" r="18" fill="var(--ink-3)" stroke="var(--green)" stroke-width="1.8"/><path d="M808,182 l6,7 l12,-14" fill="none" stroke="var(--green)" stroke-width="2.4" stroke-linecap="round"/></g>
+      <text class="lblg" x="900" y="188" style="fill:var(--green)">done ✓</text>
+    </svg>
+    </div>
+    <p class="lead r" style="margin-top:16px">An agent cannot <i>declare</i> success — the verdict is <strong>machine-issued</strong>. A merge is post-checked; red files a ticket and blocks the train. The factory runs all night because you can trust the diff in the morning.</p>
+  </div>
+</section>
+
+<!-- 9 THE OUTPUT -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">The proof · what the factory produces</div>
+    <h2 class="r">Real products, built and shipped on the floor.</h2>
+    <div class="outputs r">
+      <div class="op"><span>live</span><b>moneybox</b><i>personal finance · Plaid</i></div>
+      <div class="op"><span>live</span><b>socialbox</b><i>AI social content studio</i></div>
+      <div class="op"><span>live</span><b>thingbox</b><i>Raspberry-Pi device fleet</i></div>
+      <div class="op"><span>live</span><b>cstore</b><i>NL→SQL retail BI</i></div>
+      <div class="op"><span>the factory</span><b>agentbox</b><i>the builder fleet itself</i></div>
+    </div>
+    <p class="lead r" style="margin-top:26px">Each app is also an <strong>adopter</strong> of the substrate — the same declared floor, proving the floor is real. The later decks go one level down into each.</p>
+  </div>
+</section>
+
+<!-- 10 WHY NOW — shifting bottleneck -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">Why now</div>
+    <h2 class="r">The constraint moved.</h2>
+    <div class="dgm r" style="max-width:960px;margin-top:22px">
+    <svg viewBox="0 0 960 260" role="img" aria-label="A shifting-arrow diagram. Before: a pipeline of design, write, ship where the WRITE stage is the fat red bottleneck. After: the same pipeline where writing is cheap and the fat amber bottleneck has shifted to the TRUST stage.">
+      <defs>
+        <marker id="wnAd" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--fg-faint)" stroke-width="1.4"/></marker>
+        <marker id="wnAa" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--amber)" stroke-width="1.4"/></marker>
+      </defs>
+      <!-- BEFORE -->
+      <text class="cap" x="40" y="30" style="fill:var(--red)">before · the bottleneck was writing</text>
+      <path class="edge draw" pathLength="1" d="M100,66 H160" marker-end="url(#wnAd)"/>
+      <path class="edge draw" pathLength="1" style="animation-delay:.2s" d="M330,66 H390" marker-end="url(#wnAd)"/>
+      <path class="edge draw" pathLength="1" style="animation-delay:.4s" d="M560,66 H620" marker-end="url(#wnAd)"/>
+      <g class="pop"><rect class="node" x="30" y="46" width="70" height="40" rx="7"/><text class="lbl" x="65" y="70" text-anchor="middle" style="font-size:10px">design</text></g>
+      <g class="pop" style="animation-delay:.2s"><rect class="node node-r soft-r glow-r" x="160" y="34" width="170" height="64" rx="9"/><text class="lbl fill-r" x="245" y="60" text-anchor="middle" style="fill:var(--red)">WRITE</text><text class="cap" x="245" y="80" text-anchor="middle">keystrokes · the constraint</text></g>
+      <g class="pop" style="animation-delay:.4s"><rect class="node" x="390" y="46" width="70" height="40" rx="7"/><text class="lbl" x="425" y="70" text-anchor="middle" style="font-size:10px">test</text></g>
+      <g class="pop" style="animation-delay:.5s"><rect class="node" x="620" y="46" width="70" height="40" rx="7"/><text class="lbl" x="655" y="70" text-anchor="middle" style="font-size:10px">ship</text></g>
+      <text class="cap" x="500" y="112" style="fill:var(--fg-faint)">tooling optimized keystrokes: autocomplete, snippets, frameworks</text>
+      <!-- shift arrow -->
+      <path class="edge edge-a draw" pathLength="1" style="animation-delay:.7s" d="M245,120 C245,150 655,150 655,178" marker-end="url(#wnAa)"/>
+      <text class="cap" x="450" y="146" text-anchor="middle" style="fill:var(--amber)">the bottleneck shifts →</text>
+      <!-- AFTER -->
+      <text class="cap" x="40" y="184" style="fill:var(--amber)">now · the bottleneck is trusting</text>
+      <path class="edge draw" pathLength="1" style="animation-delay:.9s" d="M100,214 H160" marker-end="url(#wnAd)"/>
+      <path class="edge draw" pathLength="1" style="animation-delay:1s" d="M280,214 H340" marker-end="url(#wnAd)"/>
+      <path class="edge edge-a draw" pathLength="1" style="animation-delay:1.1s" d="M560,214 H620" marker-end="url(#wnAa)"/>
+      <g class="pop" style="animation-delay:.9s"><rect class="node" x="30" y="194" width="70" height="40" rx="7"/><text class="lbl" x="65" y="218" text-anchor="middle" style="font-size:10px">design</text></g>
+      <g class="pop" style="animation-delay:1s"><rect class="node node-g soft-g" x="160" y="194" width="120" height="40" rx="7"/><text class="lbl fill-g" x="220" y="218" text-anchor="middle" style="fill:var(--green);font-size:10px">write · cheap</text></g>
+      <g class="pop" style="animation-delay:1.15s"><rect class="node node-a soft-a glow-a" x="340" y="182" width="220" height="64" rx="9"/><text class="lbl fill-a" x="450" y="208" text-anchor="middle" style="fill:var(--amber)">TRUST</text><text class="cap" x="450" y="228" text-anchor="middle">verification · the new constraint</text></g>
+      <g class="pop" style="animation-delay:1.3s"><rect class="node node-g" x="620" y="194" width="70" height="40" rx="7"/><text class="lbl" x="655" y="218" text-anchor="middle" style="font-size:10px">ship</text></g>
+    </svg>
+    </div>
+    <p class="note r">When generation is free, the scarce resource is verification. The substrate makes it structural &amp; automatic — a platform that industrializes <b style="color:var(--fg-dim)">trust</b> is the leverage point of the agent era.</p>
+  </div>
+</section>
+
+<!-- 11 SERIES MAP — node index -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">The series ahead</div>
+    <h2 class="r">Where each deck fits.</h2>
+    <div class="dgm r" style="max-width:1080px;margin-top:22px">
+    <svg viewBox="0 0 1080 300" role="img" aria-label="A labelled node index of the ten decks in three groups: the overture (00), the ideas (01 through 05), and the apps (06 through 09).">
+      <defs><marker id="smAc" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" fill="none" stroke="var(--line-2)" stroke-width="1.3"/></marker></defs>
+      <!-- spine -->
+      <path class="edge draw" pathLength="1" d="M80,60 H1000"/>
+      <!-- OVERTURE -->
+      <text class="cap" x="120" y="34" text-anchor="middle" style="fill:var(--green)">overture</text>
+      <g class="pop"><circle cx="120" cy="60" r="22" class="node node-g glow-g"/><text class="lbl fill-g" x="120" y="65" text-anchor="middle" style="fill:var(--green)">00</text></g>
+      <text class="lbl" x="120" y="102" text-anchor="middle" style="font-size:10px">this deck</text>
+      <text class="cap" x="120" y="118" text-anchor="middle">the factory</text>
+      <!-- IDEAS group -->
+      <text class="cap" x="430" y="34" text-anchor="middle" style="fill:var(--cyan)">the ideas · culture → structure</text>
+      <g class="pop" style="animation-delay:.1s"><circle cx="260" cy="60" r="20" class="node node-c"/><text class="lbl fill-c" x="260" y="65" text-anchor="middle" style="fill:var(--cyan)">01</text></g>
+      <text class="cap" x="260" y="98" text-anchor="middle">substrate</text><text class="cap" x="260" y="110" text-anchor="middle">= compiler</text>
+      <g class="pop" style="animation-delay:.18s"><circle cx="360" cy="60" r="20" class="node node-c"/><text class="lbl fill-c" x="360" y="65" text-anchor="middle" style="fill:var(--cyan)">02</text></g>
+      <text class="cap" x="360" y="98" text-anchor="middle">plane</text><text class="cap" x="360" y="110" text-anchor="middle">collapse</text>
+      <g class="pop" style="animation-delay:.26s"><circle cx="460" cy="60" r="20" class="node node-c"/><text class="lbl fill-c" x="460" y="65" text-anchor="middle" style="fill:var(--cyan)">03</text></g>
+      <text class="cap" x="460" y="98" text-anchor="middle">no agent</text><text class="cap" x="460" y="110" text-anchor="middle">side-door</text>
+      <g class="pop" style="animation-delay:.34s"><circle cx="560" cy="60" r="20" class="node node-c"/><text class="lbl fill-c" x="560" y="65" text-anchor="middle" style="fill:var(--cyan)">04</text></g>
+      <text class="cap" x="560" y="98" text-anchor="middle">programmable</text><text class="cap" x="560" y="110" text-anchor="middle">not dangerous</text>
+      <g class="pop" style="animation-delay:.42s"><circle cx="660" cy="60" r="20" class="node node-c"/><text class="lbl fill-c" x="660" y="65" text-anchor="middle" style="fill:var(--cyan)">05</text></g>
+      <text class="cap" x="660" y="98" text-anchor="middle">no</text><text class="cap" x="660" y="110" text-anchor="middle">black box</text>
+      <!-- APPS group -->
+      <text class="cap" x="880" y="34" text-anchor="middle" style="fill:var(--amber)">the apps · factory + output</text>
+      <g class="pop" style="animation-delay:.5s"><circle cx="780" cy="60" r="20" class="node node-a"/><text class="lbl fill-a" x="780" y="65" text-anchor="middle" style="fill:var(--amber)">06</text></g>
+      <text class="cap" x="780" y="98" text-anchor="middle">agentbox</text>
+      <g class="pop" style="animation-delay:.58s"><circle cx="860" cy="60" r="20" class="node node-a"/><text class="lbl fill-a" x="860" y="65" text-anchor="middle" style="fill:var(--amber)">07</text></g>
+      <text class="cap" x="860" y="98" text-anchor="middle">thingbox</text>
+      <g class="pop" style="animation-delay:.66s"><circle cx="940" cy="60" r="20" class="node node-a"/><text class="lbl fill-a" x="940" y="65" text-anchor="middle" style="fill:var(--amber)">08</text></g>
+      <text class="cap" x="940" y="98" text-anchor="middle">moneybox</text>
+      <g class="pop" style="animation-delay:.74s"><circle cx="1000" cy="140" r="20" class="node node-a"/><text class="lbl fill-a" x="1000" y="145" text-anchor="middle" style="fill:var(--amber)">09</text></g>
+      <text class="cap" x="1000" y="178" text-anchor="middle">socialbox</text>
+      <!-- group brackets -->
+      <path class="edge edge-c draw dash" pathLength="1" style="animation-delay:.3s" d="M232,150 H688"/>
+      <text class="cap" x="460" y="168" text-anchor="middle" style="fill:var(--cyan)">read these to see the method repeat</text>
+    </svg>
+    </div>
+    <p class="note r">Ten decks, three groups: the overture states the thesis; the ideas each move one invariant from culture to structure; the apps show the factory and its output up close.</p>
+  </div>
+</section>
+
+<!-- 12 FUTURE R&D -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker a r">Future R&amp;D · the factory frontier</div>
+    <h2 class="r">Where fully-autonomous, reliable development goes next.</h2>
+    <div class="cards r">
+      <div class="card rnd"><h3>① Self-extending substrate</h3><p>The factory mines its own census hotspots and <i>proposes the next grammar</i> — the platform closing its own gaps.</p></div>
+      <div class="card rnd"><h3>② Factories building factories</h3><p>agentbox improving agentbox: the harness as a first-class product the fleet iterates on under the same gates.</p></div>
+      <div class="card rnd"><h3>③ Spec-to-product loop</h3><p>A natural-language product intent → declarations → generated app → live deploy, with a human only at approval gates.</p></div>
+      <div class="card rnd"><h3>④ Proof-carrying generation</h3><p>Every generated artifact ships a machine-checkable proof it faithfully realizes its declaration — trust without re-review.</p></div>
+      <div class="card rnd"><h3>⑤ Economic gates</h3><p>Budget/kill switches become planning inputs: the factory reasons about cost-to-correct before it spends.</p></div>
+      <div class="card rnd"><h3>⑥ The substrate as a product</h3><p>Export the closed-world grammar + census as a compiler others target — sell the floor, not just the apps.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 13 CLOSE / COLOPHON -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">In one sentence</div>
+    <h1 class="r" style="font-size:clamp(30px,4.6vw,64px);max-width:22ch">Let the machine build the software — and <em>know</em> it's right.</h1>
+    <p class="lead r">A factory of agents, on a floor where wrong won't compile and done is computed. That is the Agentic Software Factory.<span class="blink"></span></p>
+    <div class="chips r" style="margin-top:26px">
+      <span class="chip g">correct by construction</span>
+      <span class="chip c">ADR 0017 · 0022 · 0028</span>
+      <span class="chip">next → 01 · The Substrate is a Compiler</span>
+    </div>
+  </div>
+</section>
+
+<script>
+const slides=[...document.querySelectorAll('.slide')];let i=0;const tot=slides.length;
+document.getElementById('tot').textContent=String(tot).padStart(2,'0');
+function show(n){i=Math.max(0,Math.min(tot-1,n));slides.forEach((s,k)=>s.classList.toggle('active',k===i));
+  document.getElementById('cur').textContent=String(i+1).padStart(2,'0');
+  document.getElementById('railfill').style.width=((i+1)/tot*100)+'%';location.hash=i+1;}
+function next(){show(i+1)}function prev(){show(i-1)}
+addEventListener('keydown',e=>{
+  if(['ArrowRight','ArrowDown',' ','PageDown'].includes(e.key)){e.preventDefault();next()}
+  else if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key)){e.preventDefault();prev()}
+  else if(e.key==='Home'){show(0)}else if(e.key==='End'){show(tot-1)}
+  else if(e.key==='f'){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}});
+addEventListener('click',e=>{if(e.target.closest('a'))return;e.clientX<innerWidth*0.28?prev():next()});
+show((parseInt(location.hash.slice(1))||1)-1);
+</script>
+</body>
+</html>

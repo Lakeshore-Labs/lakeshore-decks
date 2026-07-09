@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Substrate is a Compiler — Lakeshore</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,900&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#05090d; --ink-2:#0a1017; --ink-3:#111a24; --line:#1c2a37; --line-2:#2b3f52;
+  --fg:#d7e2ea; --fg-dim:#8ea3b4; --fg-faint:#52697c;
+  --green:#4ade80; --green-dim:#1f6f43; --red:#ff5c57; --amber:#f2b134; --cyan:#46d3f0; --violet:#b98cff;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  --sans:"IBM Plex Sans",ui-sans-serif,system-ui,sans-serif;
+  --serif:"Fraunces","Iowan Old Style",Georgia,serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:var(--ink); color:var(--fg); font-family:var(--sans);
+  overflow:hidden; -webkit-font-smoothing:antialiased;
+}
+/* atmosphere: grid + radial glow + grain */
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:
+    radial-gradient(1200px 700px at 78% -10%, rgba(70,211,240,.10), transparent 60%),
+    radial-gradient(900px 600px at 0% 110%, rgba(185,140,255,.08), transparent 55%),
+    linear-gradient(transparent 0 96%, rgba(255,255,255,.02) 96% 100%) 0 0/100% 34px,
+    linear-gradient(90deg,transparent 0 96%, rgba(255,255,255,.02) 96% 100%) 0 0/34px 100%;
+}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:100;opacity:.035;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");}
+
+/* deck chrome */
+.deckbar{position:fixed;top:0;left:0;right:0;height:34px;z-index:50;display:flex;align-items:center;
+  gap:14px;padding:0 18px;font-family:var(--mono);font-size:11px;letter-spacing:.06em;
+  color:var(--fg-faint);border-bottom:1px solid var(--line);background:rgba(5,9,13,.6);backdrop-filter:blur(6px)}
+.deckbar .dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green)}
+.deckbar b{color:var(--fg-dim);font-weight:500}
+.deckbar .spacer{flex:1}
+.counter{font-family:var(--mono);font-size:11px;color:var(--fg-dim)}
+.counter i{color:var(--green);font-style:normal}
+
+/* rail */
+.rail{position:fixed;bottom:0;left:0;right:0;height:4px;z-index:50;background:var(--line)}
+.rail>span{display:block;height:100%;background:linear-gradient(90deg,var(--cyan),var(--green));
+  box-shadow:0 0 12px rgba(74,222,128,.5);transition:width .5s cubic-bezier(.2,.8,.2,1)}
+
+/* slides */
+.slide{position:fixed;inset:34px 0 4px 0;z-index:10;display:none;
+  padding:5.2vh 7vw;overflow:auto;flex-direction:column;justify-content:center}
+.slide.active{display:flex;animation:fade .5s ease both}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.slide.active .r{opacity:0;transform:translateY(14px);animation:rise .62s cubic-bezier(.2,.8,.2,1) forwards}
+.slide.active .r:nth-child(1){animation-delay:.06s}
+.slide.active .r:nth-child(2){animation-delay:.14s}
+.slide.active .r:nth-child(3){animation-delay:.22s}
+.slide.active .r:nth-child(4){animation-delay:.30s}
+.slide.active .r:nth-child(5){animation-delay:.38s}
+.slide.active .r:nth-child(6){animation-delay:.46s}
+.slide.active .r:nth-child(7){animation-delay:.54s}
+.slide.active .r:nth-child(8){animation-delay:.62s}
+@keyframes rise{to{opacity:1;transform:none}}
+
+/* typography */
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.24em;text-transform:uppercase;
+  color:var(--cyan);margin-bottom:20px;display:flex;align-items:center;gap:10px}
+.kicker::before{content:"";width:26px;height:1px;background:var(--cyan);display:inline-block}
+h1{font-family:var(--serif);font-weight:900;font-size:clamp(38px,6vw,86px);line-height:.98;
+  letter-spacing:-.02em;color:#fff;max-width:20ch}
+h1 em{font-style:italic;color:var(--green);font-weight:400}
+h2{font-family:var(--serif);font-weight:600;font-size:clamp(26px,3.6vw,46px);line-height:1.05;
+  letter-spacing:-.01em;color:#fff;margin-bottom:8px;max-width:24ch}
+h2 em{font-style:italic;color:var(--cyan);font-weight:400}
+.lead{font-size:clamp(16px,1.7vw,22px);line-height:1.5;color:var(--fg-dim);max-width:56ch;margin-top:18px}
+.lead strong{color:var(--fg);font-weight:600}
+p.body{font-size:clamp(14px,1.35vw,17px);line-height:1.6;color:var(--fg-dim);max-width:62ch}
+.blink{display:inline-block;width:.6ch;height:1.05em;background:var(--green);vertical-align:-.16em;
+  margin-left:.15em;animation:bl 1.05s steps(1) infinite;box-shadow:0 0 10px var(--green)}
+@keyframes bl{50%{opacity:0}}
+
+/* code */
+.code{font-family:var(--mono);font-size:clamp(11px,1.05vw,14px);line-height:1.62;
+  background:linear-gradient(180deg,var(--ink-3),var(--ink-2));border:1px solid var(--line);
+  border-radius:10px;overflow:hidden;box-shadow:0 24px 60px -30px rgba(0,0,0,.9)}
+.code .cbar{display:flex;align-items:center;gap:7px;padding:9px 14px;border-bottom:1px solid var(--line);
+  color:var(--fg-faint);font-size:11px;letter-spacing:.05em}
+.code .cbar u{width:9px;height:9px;border-radius:50%;background:#2b3f52;text-decoration:none}
+.code .cbar u.g{background:var(--green)} .code .cbar u.r{background:var(--red)} .code .cbar u.a{background:var(--amber)}
+.code .cbar span{margin-left:auto;color:var(--fg-faint)}
+.code pre{padding:16px 18px;overflow:auto;white-space:pre;color:var(--fg)}
+.code pre .cm{color:var(--fg-faint);font-style:italic}
+.code pre .kw{color:var(--violet)}
+.code pre .g{color:var(--green)}
+.code pre .r{color:var(--red)}
+.code pre .c{color:var(--cyan)}
+.code pre .a{color:var(--amber)}
+.code pre .s{color:#a5d6a7}
+
+/* layout helpers */
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:34px;align-items:center}
+.grid2.tight{gap:26px}
+.wide{max-width:1180px;margin:0 auto;width:100%}
+.chips{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+.chip{font-family:var(--mono);font-size:11px;letter-spacing:.05em;padding:5px 11px;border-radius:100px;
+  border:1px solid var(--line-2);color:var(--fg-dim)}
+.chip.g{color:var(--green);border-color:var(--green-dim);background:rgba(74,222,128,.06)}
+.chip.r{color:var(--red);border-color:#5a2422;background:rgba(255,92,87,.06)}
+.chip.c{color:var(--cyan);border-color:#1d4a57}
+
+/* cards */
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px}
+.card{background:var(--ink-2);border:1px solid var(--line);border-radius:12px;padding:20px}
+.card h3{font-family:var(--mono);font-size:12px;letter-spacing:.06em;color:var(--cyan);
+  text-transform:uppercase;margin-bottom:10px;display:flex;gap:8px;align-items:baseline}
+.card h3 b{color:var(--fg-faint);font-weight:400}
+.card p{font-size:14px;line-height:1.5;color:var(--fg-dim)}
+.card.rnd h3{color:var(--amber)}
+
+/* quote */
+.quote{font-family:var(--serif);font-style:italic;font-size:clamp(20px,2.6vw,34px);line-height:1.28;
+  color:#fff;max-width:26ch;position:relative}
+.quote::before{content:"\201C";position:absolute;left:-.5em;top:-.35em;color:var(--green);opacity:.5;font-size:2em}
+.src{font-family:var(--mono);font-size:12px;color:var(--fg-faint);margin-top:20px;letter-spacing:.04em}
+
+/* resources */
+.res{display:flex;flex-direction:column;gap:12px;font-family:var(--mono);font-size:13px}
+.res a,.res div.ri{display:flex;gap:14px;align-items:baseline;color:var(--fg-dim);text-decoration:none;
+  padding:9px 0;border-bottom:1px solid var(--line)}
+.res .n{color:var(--cyan);width:2.2em;flex:none}
+.res .t{color:var(--fg)}
+.res .d{color:var(--fg-faint);margin-left:auto;text-align:right}
+
+.hint{position:fixed;bottom:14px;right:16px;z-index:50;font-family:var(--mono);font-size:10px;
+  color:var(--fg-faint);letter-spacing:.08em;opacity:.5}
+.arrow{color:var(--cyan);margin:0 .4em}
+.note{font-family:var(--mono);font-size:12px;color:var(--fg-faint);margin-top:14px;letter-spacing:.03em}
+ul.ticks{list-style:none;display:flex;flex-direction:column;gap:12px;margin-top:8px}
+ul.ticks li{font-size:clamp(14px,1.4vw,17px);line-height:1.5;color:var(--fg-dim);padding-left:28px;position:relative;max-width:60ch}
+ul.ticks li::before{content:"›";position:absolute;left:6px;color:var(--green);font-family:var(--mono)}
+ul.ticks li b{color:var(--fg);font-weight:600}
+
+/* ============================================================= */
+/* #dgm block — SVG diagram kit (pasted from diagram-kit.html)   */
+/* ============================================================= */
+.dgm{width:100%;margin:0 auto}
+.dgm svg{width:100%;height:auto;overflow:visible;display:block}
+/* svg text uses the deck fonts */
+.dgm text{font-family:var(--mono);fill:var(--fg)}
+.dgm .lbl{font-family:var(--mono);font-size:11px;fill:var(--fg-dim);letter-spacing:.02em}
+.dgm .lblg{font-family:var(--serif);font-size:15px;fill:#fff}
+.dgm .cap{font-family:var(--mono);font-size:9.5px;fill:var(--fg-faint);letter-spacing:.06em;text-transform:uppercase}
+/* stroke helpers */
+.dgm .edge{fill:none;stroke:var(--line-2);stroke-width:1.5}
+.dgm .edge-c{stroke:var(--cyan)} .dgm .edge-g{stroke:var(--green)} .dgm .edge-r{stroke:var(--red)} .dgm .edge-a{stroke:var(--amber)}
+.dgm .node{fill:var(--ink-3);stroke:var(--line-2);stroke-width:1.25}
+.dgm .node-c{stroke:var(--cyan)} .dgm .node-g{stroke:var(--green-dim)} .dgm .node-r{stroke:var(--red)} .dgm .node-a{stroke:var(--amber)}
+.dgm .fill-g{fill:var(--green)} .dgm .fill-r{fill:var(--red)} .dgm .fill-c{fill:var(--cyan)} .dgm .fill-a{fill:var(--amber)} .dgm .fill-d{fill:var(--fg-dim)}
+.dgm .glow-g{filter:drop-shadow(0 0 6px rgba(74,222,128,.55))}
+.dgm .glow-c{filter:drop-shadow(0 0 6px rgba(70,211,240,.5))}
+.dgm .glow-r{filter:drop-shadow(0 0 6px rgba(255,92,87,.5))}
+.dgm .glow-a{filter:drop-shadow(0 0 6px rgba(242,177,52,.5))}
+.dgm .soft{fill:rgba(70,211,240,.06)} .dgm .soft-g{fill:rgba(74,222,128,.06)} .dgm .soft-r{fill:rgba(255,92,87,.07)} .dgm .soft-a{fill:rgba(242,177,52,.07)}
+.dgm .dash{stroke-dasharray:4 4}
+/* draw-on animation — path must have pathLength="1" */
+.dgm .draw{stroke-dasharray:1;stroke-dashoffset:1}
+.slide.active .dgm .draw{animation:dgmDraw 1.05s cubic-bezier(.4,.6,.2,1) forwards}
+@keyframes dgmDraw{to{stroke-dashoffset:0}}
+/* node pop */
+.dgm .pop{opacity:0}
+.slide.active .dgm .pop{animation:dgmPop .55s cubic-bezier(.2,.8,.2,1) forwards}
+@keyframes dgmPop{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}
+.dgm .pop{transform-box:fill-box;transform-origin:center}
+/* flow dot travelling a path */
+.slide.active .dgm .flow{animation:dgmFlow 2.4s linear infinite}
+@keyframes dgmFlow{from{offset-distance:0%}to{offset-distance:100%}}
+/* pulsing accent */
+.slide.active .dgm .pulse{animation:dgmPulse 2.2s ease-in-out infinite}
+@keyframes dgmPulse{0%,100%{opacity:.5}50%{opacity:1}}
+/* ============================================================= */
+/* END #dgm block                                               */
+/* ============================================================= */
+.dgm.cap-under{margin-top:8px}
+.dgcap{font-family:var(--mono);font-size:12px;color:var(--fg-faint);letter-spacing:.03em;margin-top:14px;max-width:66ch}
+.dgcap b{color:var(--fg-dim);font-weight:500}
+.dgcap .rd{color:var(--red)} .dgcap .gn{color:var(--green)}
+</style>
+</head>
+<body>
+
+<div class="deckbar">
+  <span class="dot"></span>
+  <b>lakeshore</b> / presentations / <b>substrate-as-compiler</b>
+  <span class="spacer"></span>
+  <span>ADR&nbsp;0017 · 0022 · 0028</span>
+</div>
+<div class="counter"><i id="cur">01</i> / <span id="tot">14</span></div>
+<div class="rail"><span id="railfill"></span></div>
+<div class="hint">← → space · f fullscreen</div>
+
+<!-- 1 COVER -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">Architecture Decision Record 0022</div>
+    <h1 class="r">The substrate is a <em>compiler</em>.<span class="blink"></span></h1>
+    <p class="lead r">The platform is its runtime. A Go monorepo becomes a <strong>typed language</strong> whose programs are spec declarations — parsed, name-resolved, type-checked for totality, lowered to Go + TypeScript. Built this way because the workforce is <strong>agents</strong>.</p>
+    <div class="chips r" style="margin-top:26px">
+      <span class="chip c">tools/specx</span><span class="chip c">surfaceaudit</span>
+      <span class="chip g">declared → generated</span><span class="chip r">undeclared → red</span>
+    </div>
+  </div>
+</section>
+
+<!-- 2 FIRST PRINCIPLES / defect class -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">First principles · the defect class</div>
+    <h2 class="r">A hand struct mirroring an implicit schema is <em>manually-correct-or-silently-wrong.</em></h2>
+    <div class="grid2 tight" style="margin-top:24px">
+      <div class="r">
+        <div class="dgm" style="max-width:520px">
+        <svg viewBox="0 0 520 210" role="img" aria-label="A hand-written config struct is the only schema; a typo'd or missing env key becomes a nil field discovered in production, with nothing to red it.">
+          <defs><marker id="ah-df" markerWidth="9" markerHeight="9" refX="6" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--red)" stroke-width="1.4"/></marker></defs>
+          <g class="pop"><rect class="node" x="20" y="30" width="150" height="46" rx="9"/><text class="lbl" x="95" y="52" text-anchor="middle">os.Getenv</text><text class="cap" x="95" y="68" text-anchor="middle">STRIPE_KEY typo</text></g>
+          <path class="edge edge-r draw" pathLength="1" d="M170,53 H250" marker-end="url(#ah-df)"/>
+          <g class="pop" style="animation-delay:.2s"><rect class="node node-r soft-r" x="250" y="26" width="160" height="54" rx="9"/><text class="lbl" x="330" y="48" text-anchor="middle">hand struct</text><text class="cap" x="330" y="65" text-anchor="middle">the ONLY schema</text></g>
+          <path class="edge edge-r dash draw" pathLength="1" style="animation-delay:.5s" d="M330,80 V140" marker-end="url(#ah-df)"/>
+          <g class="pop glow-r" style="animation-delay:.7s"><rect class="node node-r soft-r" x="250" y="140" width="200" height="46" rx="9"/><text class="lbl fill-r" x="350" y="162" text-anchor="middle" style="fill:var(--red)">nil field → 500</text><text class="cap" x="350" y="178" text-anchor="middle">found in production</text></g>
+          <g class="pop" style="animation-delay:.9s"><circle cx="150" cy="163" r="15" fill="var(--ink-3)" stroke="var(--red)" stroke-width="1.5"/><path d="M143,156 L157,170 M157,156 L143,170" stroke="var(--red)" stroke-width="2"/><text class="cap" x="150" y="192" text-anchor="middle" style="fill:var(--red)">nothing reds it</text></g>
+        </svg>
+        </div>
+      </div>
+      <ul class="ticks r">
+        <li>Every cross-cutting concern re-appeared as <b>N app implementations</b> — hand surface grew as <code>apps × planes</code>.</li>
+        <li>Completeness had <b>no checklist</b>. "Did we check everything?" was a vibe, not a computation.</li>
+        <li>A route, socket, job, or event with <b>no declared home</b> was a bypass wearing the costume of a feature.</li>
+      </ul>
+    </div>
+    <p class="note r">This is the defect class the whole substrate exists to kill.</p>
+  </div>
+</section>
+
+<!-- 3 THE REFRAME -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">The move</div>
+    <h2 class="r"><em>TEA</em> supplies meaning; the <em>compiler</em> supplies enforcement.</h2>
+    <div class="cards" style="margin-top:26px">
+      <div class="card r"><h3>Semantics <b>ADR 0017</b></h3><p>The <b style="color:var(--fg)">TEA substrate</b> declares what every app program <i>means</i>: <code style="font-family:var(--mono);color:var(--cyan)">Model / Msg / update / Cmd / Sub / view</code>. Closed vocabularies, one runtime owning the effect loop.</p></div>
+      <div class="card r"><h3>Enforcement <b>ADR 0022</b></h3><p>Compiler engineering has the checklist TEA lacks: parse, name-resolve, type-check, lower, prove totality, link. Completeness becomes a <b style="color:var(--fg)">stage audit</b>.</p></div>
+      <div class="card r"><h3>Grounding <b>theory</b></h3><p><i>Out of the Tarpit</i> (state/logic) + TEA (effects) + compilers (enforcement) — three disciplines that compose <b style="color:var(--fg)">without overlap</b>.</p></div>
+    </div>
+    <p class="lead r" style="margin-top:24px">Neither is a metaphor reached for after the fact. They are the <strong>construction method</strong>.</p>
+  </div>
+</section>
+
+<!-- 4 TEA PLANE MAPPING (diagram-led, keeps facet framing) -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">Inspiration · The Elm Architecture</div>
+    <h2 class="r" style="margin-bottom:6px">Every I/O resolves to a <em>declared plane</em> of one closed model.</h2>
+    <div class="grid2" style="margin-top:14px;grid-template-columns:1.35fr .95fr">
+      <div class="dgm r" style="max-width:660px">
+      <svg viewBox="0 0 660 380" role="img" aria-label="Each TEA facet maps to exactly one declared substrate home: Model to Postgres under RLS, Msg to OpenAPI operations, Cmd to jobs and events, Sub to streams and sockets, view to the generated client, init to seeds and reconcilers, flags to config.schema.yaml.">
+        <defs><marker id="ah-tea" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" fill="none" stroke="var(--green)" stroke-width="1.3"/></marker></defs>
+        <text class="cap" x="95" y="20" text-anchor="middle" style="fill:var(--cyan)">TEA facet</text>
+        <text class="cap" x="520" y="20" text-anchor="middle" style="fill:var(--green)">declared home</text>
+        <!-- rows: facet(left) -> home(right) -->
+        <!-- Model -->
+        <g class="pop"><rect class="node node-c" x="20" y="34" width="150" height="38" rx="8"/><text class="lbl fill-c" x="95" y="58" text-anchor="middle" style="fill:var(--cyan)">Model</text></g>
+        <path class="edge edge-g draw" pathLength="1" d="M170,53 H440" marker-end="url(#ah-tea)"/>
+        <g class="pop" style="animation-delay:.1s"><rect class="node node-g soft-g" x="440" y="34" width="200" height="38" rx="8"/><text class="lbl" x="540" y="58" text-anchor="middle">Postgres · RLS</text></g>
+        <!-- Msg -->
+        <g class="pop" style="animation-delay:.06s"><rect class="node node-c" x="20" y="82" width="150" height="38" rx="8"/><text class="lbl fill-c" x="95" y="106" text-anchor="middle" style="fill:var(--cyan)">Msg</text></g>
+        <path class="edge edge-g draw" pathLength="1" style="animation-delay:.1s" d="M170,101 H440" marker-end="url(#ah-tea)"/>
+        <g class="pop" style="animation-delay:.16s"><rect class="node node-g soft-g" x="440" y="82" width="200" height="38" rx="8"/><text class="lbl" x="540" y="102" text-anchor="middle">API operations</text><text class="cap" x="540" y="114" text-anchor="middle">openapi paths</text></g>
+        <!-- Cmd -->
+        <g class="pop" style="animation-delay:.12s"><rect class="node node-c" x="20" y="130" width="150" height="38" rx="8"/><text class="lbl fill-c" x="95" y="154" text-anchor="middle" style="fill:var(--cyan)">Cmd</text></g>
+        <path class="edge edge-g draw" pathLength="1" style="animation-delay:.1s" d="M170,149 H440" marker-end="url(#ah-tea)"/>
+        <g class="pop" style="animation-delay:.22s"><rect class="node node-g soft-g" x="440" y="130" width="200" height="38" rx="8"/><text class="lbl" x="540" y="150" text-anchor="middle">jobs · events</text><text class="cap" x="540" y="162" text-anchor="middle">x-app-jobs · x-events</text></g>
+        <!-- Sub -->
+        <g class="pop" style="animation-delay:.18s"><rect class="node node-c" x="20" y="178" width="150" height="38" rx="8"/><text class="lbl fill-c" x="95" y="202" text-anchor="middle" style="fill:var(--cyan)">Sub</text></g>
+        <path class="edge edge-g draw" pathLength="1" style="animation-delay:.1s" d="M170,197 H440" marker-end="url(#ah-tea)"/>
+        <g class="pop" style="animation-delay:.28s"><rect class="node node-g soft-g" x="440" y="178" width="200" height="38" rx="8"/><text class="lbl" x="540" y="198" text-anchor="middle">streams · sockets</text><text class="cap" x="540" y="210" text-anchor="middle">x-stream · x-ws</text></g>
+        <!-- view -->
+        <g class="pop" style="animation-delay:.24s"><rect class="node node-c" x="20" y="226" width="150" height="38" rx="8"/><text class="lbl fill-c" x="95" y="250" text-anchor="middle" style="fill:var(--cyan)">view</text></g>
+        <path class="edge edge-g draw" pathLength="1" style="animation-delay:.1s" d="M170,245 H440" marker-end="url(#ah-tea)"/>
+        <g class="pop" style="animation-delay:.34s"><rect class="node node-g soft-g" x="440" y="226" width="200" height="38" rx="8"/><text class="lbl" x="540" y="250" text-anchor="middle">generated client</text></g>
+        <!-- init -->
+        <g class="pop" style="animation-delay:.30s"><rect class="node node-c" x="20" y="274" width="150" height="38" rx="8"/><text class="lbl fill-c" x="95" y="298" text-anchor="middle" style="fill:var(--cyan)">init</text></g>
+        <path class="edge edge-g draw" pathLength="1" style="animation-delay:.1s" d="M170,293 H440" marker-end="url(#ah-tea)"/>
+        <g class="pop" style="animation-delay:.40s"><rect class="node node-g soft-g" x="440" y="274" width="200" height="38" rx="8"/><text class="lbl" x="540" y="294" text-anchor="middle">seeds · reconcilers</text><text class="cap" x="540" y="306" text-anchor="middle">ADR 0023</text></g>
+        <!-- flags -->
+        <g class="pop" style="animation-delay:.36s"><rect class="node node-c" x="20" y="322" width="150" height="38" rx="8"/><text class="lbl fill-c" x="95" y="346" text-anchor="middle" style="fill:var(--cyan)">flags</text></g>
+        <path class="edge edge-g draw" pathLength="1" style="animation-delay:.1s" d="M170,341 H440" marker-end="url(#ah-tea)"/>
+        <g class="pop" style="animation-delay:.46s"><rect class="node node-g soft-g" x="440" y="322" width="200" height="38" rx="8"/><text class="lbl" x="540" y="342" text-anchor="middle">config.schema.yaml</text><text class="cap" x="540" y="354" text-anchor="middle">ADR 0024</text></g>
+      </svg>
+      </div>
+      <div class="r">
+        <p class="body">Elm's insight: a UI is a <strong>pure function of state</strong>, and all effects are <strong>data returned to a runtime</strong> that owns execution. Lakeshore lifts the same shape to a <i>backend platform</i>.</p>
+        <p class="body" style="margin-top:16px">The payoff is a <strong>closed world</strong>: what an app can <i>do</i> is enumerable because each verb has one grammatical home. An I/O with no plane is not "undocumented" — it is <b style="color:var(--red)">ungrammatical</b>.</p>
+        <div class="chips" style="margin-top:18px"><span class="chip c">guide.elm-lang.org/architecture</span><span class="chip">ADR 0017 — TEA substrate</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 5 THE COMPILER STAGE PIPELINE (CENTERPIECE) -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">The centerpiece · spec-to-code is a compiler</div>
+    <h2 class="r" style="margin-bottom:14px">Every classic compiler stage has a real artifact — and every <em style="color:var(--red);font-style:normal">▮</em> gate can fail red.</h2>
+    <div class="dgm r" style="max-width:1140px">
+    <svg viewBox="0 0 1140 320" role="img" aria-label="The full compiler pipeline: the specx grammar registry feeds parse and bundle, then name resolution scoped by specowned, then semantic analysis (a gate that reds unresolved cross-grammar references), producing the bundled IR, which the Go and TS backends lower. The census enforces totality (a gate reddening used-but-undeclared surfaces) and the boot linker audits (a gate refusing to start on declared-but-unimplemented). Semantic analysis, census, and linker are red-capable gates.">
+      <defs>
+        <marker id="ah-pl" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--cyan)" stroke-width="1.4"/></marker>
+      </defs>
+      <!-- connectors -->
+      <path class="edge edge-c draw" pathLength="1" d="M160,90 H210" marker-end="url(#ah-pl)"/>
+      <path class="edge edge-c draw" pathLength="1" style="animation-delay:.1s" d="M330,90 H380" marker-end="url(#ah-pl)"/>
+      <path class="edge edge-c draw" pathLength="1" style="animation-delay:.2s" d="M500,90 H550" marker-end="url(#ah-pl)"/>
+      <path class="edge edge-c draw" pathLength="1" style="animation-delay:.3s" d="M670,90 H720" marker-end="url(#ah-pl)"/>
+      <path class="edge edge-c draw" pathLength="1" style="animation-delay:.4s" d="M890,90 H940" marker-end="url(#ah-pl)"/>
+      <!-- backends fan to census -->
+      <path class="edge edge-c draw" pathLength="1" style="animation-delay:.5s" d="M1015,120 V210 H210 V244" marker-end="url(#ah-pl)"/>
+      <path class="edge edge-c draw" pathLength="1" style="animation-delay:.6s" d="M330,262 H410" marker-end="url(#ah-pl)"/>
+      <path class="edge edge-c draw" pathLength="1" style="animation-delay:.7s" d="M600,262 H680" marker-end="url(#ah-pl)"/>
+
+      <!-- row 1 : declare -> parse -> resolve -> semantic -> IR -> backends -->
+      <g class="pop"><rect class="node node-c" x="20" y="62" width="140" height="56" rx="9"/><text class="lbl" x="90" y="86" text-anchor="middle">grammar</text><text class="cap" x="90" y="103" text-anchor="middle">tools/specx</text></g>
+      <g class="pop" style="animation-delay:.08s"><rect class="node node-c" x="210" y="62" width="120" height="56" rx="9"/><text class="lbl" x="270" y="86" text-anchor="middle">parse</text><text class="cap" x="270" y="103" text-anchor="middle">bundle · schema</text></g>
+      <g class="pop" style="animation-delay:.16s"><rect class="node node-c" x="380" y="62" width="120" height="56" rx="9"/><text class="lbl" x="440" y="86" text-anchor="middle">resolve</text><text class="cap" x="440" y="103" text-anchor="middle">specowned</text></g>
+      <!-- semantic = GATE (red-capable) -->
+      <g class="pop" style="animation-delay:.24s"><rect class="node node-r soft-r glow-r" x="550" y="58" width="120" height="64" rx="9"/><text class="lbl" x="610" y="83" text-anchor="middle">semantic</text><text class="cap" x="610" y="98" text-anchor="middle">xref resolve</text><text class="cap" x="610" y="112" text-anchor="middle" style="fill:var(--red)">◆ gate</text></g>
+      <g class="pop" style="animation-delay:.32s"><rect class="node node-c" x="720" y="62" width="170" height="56" rx="9"/><text class="lbl" x="805" y="86" text-anchor="middle">IR</text><text class="cap" x="805" y="103" text-anchor="middle">bundled parsed spec</text></g>
+      <g class="pop" style="animation-delay:.40s"><rect class="node node-c" x="940" y="55" width="150" height="70" rx="9"/><text class="lbl" x="1015" y="80" text-anchor="middle">backends</text><text class="cap" x="1015" y="96" text-anchor="middle">Go + TS</text><text class="cap" x="1015" y="110" text-anchor="middle">drift-gated</text></g>
+
+      <!-- row 2 : census(GATE) -> linker(GATE) -->
+      <g class="pop" style="animation-delay:.5s"><rect class="node node-r soft-r glow-r" x="90" y="234" width="320" height="56" rx="9"/><text class="lbl" x="250" y="258" text-anchor="middle">census · totality</text><text class="cap" x="250" y="275" text-anchor="middle" style="fill:var(--red)">◆ gate — used ∧ ¬declared = untyped term</text></g>
+      <g class="pop" style="animation-delay:.6s"><rect class="node node-r soft-r glow-r" x="410" y="234" width="360" height="56" rx="9"/><text class="lbl" x="590" y="258" text-anchor="middle">linker · boot audit</text><text class="cap" x="590" y="275" text-anchor="middle" style="fill:var(--red)">◆ gate — declared ∧ ¬impl → refuses to start</text></g>
+      <g class="pop" style="animation-delay:.72s"><rect class="node node-g soft-g glow-g" x="810" y="234" width="230" height="56" rx="9"/><text class="lbl fill-g" x="925" y="258" text-anchor="middle" style="fill:var(--green)">verified</text><text class="cap" x="925" y="275" text-anchor="middle">done = computed</text></g>
+    </svg>
+    </div>
+    <p class="dgcap r"><b>Also on the frame:</b> language-versioning (<code style="font-family:var(--mono)">repo:spec-check</code>, the wire is append-only) and <b>no unsafe escape</b> (chokepoints + lakevet + the FE census). <span class="rd">Red-capable stages</span> are gates; the others are pure transforms.</p>
+  </div>
+</section>
+
+<!-- 6 CODE: GRAMMAR REGISTRY (verbatim snippet #1 preserved) -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">Stage 1 · the language definition</div>
+    <h2 class="r">A <em>closed-world</em> allowlist. The set of declarable things is finite and committed.</h2>
+    <div class="grid2" style="margin-top:22px">
+      <div class="code r">
+        <div class="cbar"><u class="g"></u><u></u><u></u> tools/specx/registry.go <span>the closed world</span></div>
+<pre><span class="cm">// registered is the closed-world allowlist: our grammars ∪</span>
+<span class="cm">// the foreign extensions we bless. Lint REJECTS any</span>
+<span class="cm">// unregistered key inside our reserved namespace.</span>
+<span class="kw">var</span> registered = []grammar{
+  {name: <span class="g">XMCPName</span>,        schemaFile: <span class="s">"x-mcp.schema.json"</span>},
+  {name: <span class="g">XAuthzName</span>,      schemaFile: <span class="s">"x-authz.schema.json"</span>},
+  {name: <span class="g">XAuthzModelName</span>, schemaFile: <span class="s">"x-authz-model…"</span>},
+  {name: <span class="g">XStreamName</span>,     schemaFile: <span class="s">"x-stream.schema.json"</span>},
+  {name: <span class="g">XWSName</span>,         schemaFile: <span class="s">"x-ws.schema.json"</span>},
+  {name: <span class="g">XAppJobsName</span>,    schemaFile: <span class="s">"x-app-jobs.schema.json"</span>},
+  <span class="cm">// … x-app-events, x-events, x-webhook, x-proxy …</span>
+}</pre>
+      </div>
+      <div class="r">
+        <p class="body">The language's <strong>grammar</strong>: twelve reserved namespaces, each with a committed meta-schema. Nothing outside the list is representable inside our own <code style="font-family:var(--mono);color:var(--cyan)">x-*</code> prefixes.</p>
+        <div class="dgm" style="max-width:440px;margin-top:18px">
+        <svg viewBox="0 0 440 150" role="img" aria-label="A typo inside the reserved namespace is a hard parse error: x-mcpp and x-authz-relations are rejected red, only the registered x-mcp resolves green.">
+          <g class="pop"><rect class="node node-r soft-r" x="10" y="14" width="230" height="34" rx="7"/><text class="lbl" x="24" y="35" style="fill:var(--red)">x-mcpp: {…}</text></g>
+          <g class="pop"><circle cx="290" cy="31" r="13" fill="var(--ink-3)" stroke="var(--red)" stroke-width="1.5"/><path d="M284,25 L296,37 M296,25 L284,37" stroke="var(--red)" stroke-width="1.8"/></g>
+          <text class="cap" x="315" y="35" style="fill:var(--red)">hard error</text>
+          <g class="pop" style="animation-delay:.1s"><rect class="node node-r soft-r" x="10" y="58" width="230" height="34" rx="7"/><text class="lbl" x="24" y="79" style="fill:var(--red)">x-authz-relations: […]</text></g>
+          <g class="pop" style="animation-delay:.1s"><circle cx="290" cy="75" r="13" fill="var(--ink-3)" stroke="var(--red)" stroke-width="1.5"/><path d="M284,69 L296,81 M296,69 L284,81" stroke="var(--red)" stroke-width="1.8"/></g>
+          <text class="cap" x="315" y="79" style="fill:var(--red)">hard error</text>
+          <g class="pop" style="animation-delay:.2s"><rect class="node node-g soft-g" x="10" y="102" width="230" height="34" rx="7"/><text class="lbl" x="24" y="123" style="fill:var(--green)">x-mcp: {…}</text></g>
+          <g class="pop" style="animation-delay:.2s"><path d="M280,123 l6,6 l12,-14" stroke="var(--green)" fill="none" stroke-width="2"/></g>
+          <text class="cap" x="315" y="123" style="fill:var(--green)">resolves</text>
+        </svg>
+        </div>
+        <p class="note">Language-oriented programming: a sealed vocabulary beats an open convention every time.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 7 TOTALITY / CENSUS (Venn + census bar diagram) -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">Stage · the totality check</div>
+    <h2 class="r" style="margin-bottom:8px">The census computes <em>used&nbsp;∧&nbsp;¬declared</em> — the untyped term.</h2>
+    <div class="grid2" style="margin-top:12px;grid-template-columns:1fr 1.05fr">
+      <div class="dgm r" style="max-width:520px">
+      <svg viewBox="0 0 520 340" role="img" aria-label="A Venn diagram of used surfaces and declared surfaces: the intersection is fine, but the used-and-not-declared crescent is the red slice, an untyped term the type checker cannot bind. Below, a census bar shows every plane at zero undeclared, green, against a shrink-only baseline.">
+        <defs><clipPath id="clipUsed"><circle cx="200" cy="120" r="95"/></clipPath></defs>
+        <!-- declared circle (green) -->
+        <g class="pop" style="animation-delay:.1s"><circle cx="320" cy="120" r="95" class="soft-g" stroke="var(--green-dim)" stroke-width="1.25"/><text class="lbl fill-g" x="360" y="120" text-anchor="middle" style="fill:var(--green)">declared</text></g>
+        <!-- used crescent = red slice (used AND not declared) -->
+        <g clip-path="url(#clipUsed)" class="pop"><rect x="90" y="20" width="140" height="200" class="soft-r"/></g>
+        <g class="pop"><circle cx="200" cy="120" r="95" fill="none" stroke="var(--red)" stroke-width="1.5"/><text class="lbl fill-r" x="150" y="120" text-anchor="middle" style="fill:var(--red)">used</text></g>
+        <!-- callout for the red slice -->
+        <g class="pop" style="animation-delay:.4s"><text class="cap" x="150" y="70" text-anchor="middle" style="fill:var(--red)">used ∧ ¬declared</text><text class="cap" x="150" y="84" text-anchor="middle" style="fill:var(--red)">= untyped term</text></g>
+        <!-- census bar: all planes at 0 -->
+        <text class="cap" x="30" y="252" style="fill:var(--fg-dim)">census · UNDECLARED per plane</text>
+        <g class="pop" style="animation-delay:.5s">
+          <rect x="30" y="264" width="460" height="18" rx="4" fill="var(--ink-3)" stroke="var(--line)"/>
+          <rect x="30" y="264" width="460" height="18" rx="4" class="soft-g"/>
+          <text class="lbl fill-g" x="260" y="278" text-anchor="middle" style="fill:var(--green);font-size:10.5px">routes · sockets · authz-ops · config-keys → 0 undeclared</text>
+        </g>
+        <g class="pop" style="animation-delay:.65s"><path d="M40,308 l7,7 l13,-15" stroke="var(--green)" fill="none" stroke-width="2"/><text class="cap" x="72" y="311" style="fill:var(--green)">a new class always LANDS at zero</text></g>
+        <g class="pop" style="animation-delay:.75s"><text class="cap" x="72" y="330" style="fill:var(--fg-faint)">shrink-only baseline · any +1 = red gate</text></g>
+      </svg>
+      </div>
+      <div class="r">
+        <p class="body">A type-aware finder over the whole module. Its output is not a sample — it is the <strong>complete work-list</strong>. In compiler terms: a term the type checker cannot bind.</p>
+        <div class="code" style="margin-top:16px">
+          <div class="cbar"><u class="a"></u><u></u><u></u> moon run repo:spec-audit <span>census</span></div>
+<pre><span class="c">PLANE       used  declared  UNDECLARED</span>
+routes       214      214   <span class="g">0  ✓</span>
+sockets        6        6   <span class="g">0  ✓</span>
+authz-ops    198      198   <span class="g">0  ✓</span>
+config-keys   84       84   <span class="g">0  ✓</span>
+rawsql/init   —        —    <span class="a">3  ← work-list</span></pre>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 8 BOTH DIRECTIONS (mirrored arrows meeting at "the spec is truth") -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">The rule the frame adds · both directions</div>
+    <h2 class="r" style="margin-bottom:8px">A declaration that can <em>lie dead</em> erodes the spec's credibility as truth.</h2>
+    <div class="dgm r" style="max-width:1000px;margin-top:10px">
+    <svg viewBox="0 0 1000 300" role="img" aria-label="Two mirrored red arrows converge on 'the spec is truth'. From the left, used-and-not-declared is caught by the census as a bypass. From the right, declared-and-not-implemented is caught by the boot linker, which refuses to serve.">
+      <defs><marker id="ah-bd" markerWidth="9" markerHeight="9" refX="6" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--red)" stroke-width="1.4"/></marker></defs>
+      <!-- left branch -->
+      <g class="pop"><rect class="node node-r soft-r" x="30" y="60" width="270" height="70" rx="10"/><text class="lbl fill-r" x="165" y="90" text-anchor="middle" style="fill:var(--red)">used ∧ ¬declared</text><text class="cap" x="165" y="110" text-anchor="middle">untyped term · a hand socket, raw SQL init, stray os.Getenv</text></g>
+      <text class="cap" x="165" y="152" text-anchor="middle" style="fill:var(--cyan)">caught by the census</text>
+      <path class="edge edge-r draw" pathLength="1" style="animation-delay:.3s" d="M300,110 C400,140 400,150 465,150" marker-end="url(#ah-bd)"/>
+      <!-- right branch -->
+      <g class="pop" style="animation-delay:.1s"><rect class="node node-r soft-r" x="700" y="60" width="270" height="70" rx="10"/><text class="lbl fill-r" x="835" y="90" text-anchor="middle" style="fill:var(--red)">declared ∧ ¬implemented</text><text class="cap" x="835" y="110" text-anchor="middle">dead binding · a workerless job, a handlerless socket</text></g>
+      <text class="cap" x="835" y="152" text-anchor="middle" style="fill:var(--cyan)">caught at boot / link time</text>
+      <path class="edge edge-r draw" pathLength="1" style="animation-delay:.3s" d="M700,110 C600,140 600,150 535,150" marker-end="url(#ah-bd)"/>
+      <!-- center: the spec is truth -->
+      <g class="pop" style="animation-delay:.5s"><circle cx="500" cy="150" r="62" class="node node-g glow-g"/><text class="lblg" x="500" y="146" text-anchor="middle">the spec</text><text class="lblg" x="500" y="166" text-anchor="middle" style="fill:var(--green)">is truth</text></g>
+      <!-- linker fatal receipt -->
+      <g class="pop" style="animation-delay:.7s"><rect x="250" y="220" width="500" height="62" rx="9" fill="var(--ink-2)" stroke="#5a2422"/><text class="lbl fill-r" x="270" y="245" style="fill:var(--red);font-size:11px">FATAL boot: operationId "reindexBrand" declared,</text><text class="lbl" x="270" y="265" style="fill:var(--fg-dim);font-size:11px">no handler bound → <tspan fill="var(--red)">refusing to serve</tspan></text></g>
+    </svg>
+    </div>
+    <p class="dgcap r" style="text-align:center;margin-left:auto;margin-right:auto">Fail-closed in <b>both</b> directions — a lie in the spec cannot reach production, and a bypass cannot hide from the census.</p>
+  </div>
+</section>
+
+<!-- 9 BACKENDS / ANTI-MDA (generic transform diagram + verbatim snippet #2) -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">Stage · backends (code generation)</div>
+    <h2 class="r" style="margin-bottom:6px">Generators are <em>generic transforms</em>. Input is (declaration + schemas), nothing else.</h2>
+    <div class="grid2" style="margin-top:14px">
+      <div class="code r">
+        <div class="cbar"><u class="g"></u><u></u><u></u> starter/saas/api/paths/echo.yaml <span>x-ws · adopter #0</span></div>
+<pre>/api/v1/ws/echo:
+  get:
+    operationId: <span class="c">echoSocket</span>
+    <span class="g">x-authz:</span> { relations: [member] }
+    <span class="g">x-ws:</span>
+      client:
+        discriminator: type
+        frames:
+          - { name: <span class="a">ping</span>, payload: EchoPing }
+      server:
+        discriminator: kind
+        frames:
+          - { name: <span class="a">pong</span>, payload: EchoPong }</pre>
+      </div>
+      <div class="r">
+        <div class="dgm" style="max-width:520px">
+        <svg viewBox="0 0 520 290" role="img" aria-label="A generator is a generic, fixture-tested transform: declaration plus schemas go in, Go and TS come out. The 'app essence' box — knowing what a budget is — sits outside the generator, never fed in, so a generator can never be written to make a real app pass.">
+          <defs><marker id="ah-gen" markerWidth="9" markerHeight="9" refX="6" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--cyan)" stroke-width="1.4"/></marker></defs>
+          <!-- inputs -->
+          <g class="pop"><rect class="node node-c" x="20" y="30" width="130" height="40" rx="8"/><text class="lbl" x="85" y="54" text-anchor="middle">declaration</text></g>
+          <g class="pop" style="animation-delay:.06s"><rect class="node node-c" x="20" y="86" width="130" height="40" rx="8"/><text class="lbl" x="85" y="110" text-anchor="middle">schemas</text></g>
+          <path class="edge edge-c draw" pathLength="1" style="animation-delay:.2s" d="M150,50 H210" marker-end="url(#ah-gen)"/>
+          <path class="edge edge-c draw" pathLength="1" style="animation-delay:.2s" d="M150,106 H210" marker-end="url(#ah-gen)"/>
+          <!-- generator -->
+          <g class="pop" style="animation-delay:.3s"><rect class="node node-c glow-c" x="210" y="46" width="130" height="70" rx="10"/><text class="lbl fill-c" x="275" y="76" text-anchor="middle" style="fill:var(--cyan)">generic</text><text class="lbl fill-c" x="275" y="94" text-anchor="middle" style="fill:var(--cyan)">transform</text><text class="cap" x="275" y="110" text-anchor="middle">fixture-tested</text></g>
+          <!-- outputs -->
+          <path class="edge edge-g draw" pathLength="1" style="animation-delay:.5s" d="M340,64 H400" marker-end="url(#ah-gen)"/>
+          <path class="edge edge-g draw" pathLength="1" style="animation-delay:.5s" d="M340,98 H400" marker-end="url(#ah-gen)"/>
+          <g class="pop" style="animation-delay:.6s"><rect class="node node-g soft-g" x="400" y="44" width="100" height="34" rx="7"/><text class="lbl fill-g" x="450" y="66" text-anchor="middle" style="fill:var(--green)">Go</text></g>
+          <g class="pop" style="animation-delay:.66s"><rect class="node node-g soft-g" x="400" y="84" width="100" height="34" rx="7"/><text class="lbl fill-g" x="450" y="106" text-anchor="middle" style="fill:var(--green)">TS</text></g>
+          <!-- app essence OUTSIDE -->
+          <g class="pop" style="animation-delay:.85s"><rect x="130" y="196" width="260" height="66" rx="10" fill="none" stroke="var(--amber)" stroke-width="1.4" class="dash"/><text class="lbl fill-a" x="260" y="222" text-anchor="middle" style="fill:var(--amber)">app essence — "what a budget is"</text><text class="cap" x="260" y="242" text-anchor="middle" style="fill:var(--amber)">OUTSIDE the generator · never fed in</text></g>
+          <path class="edge edge-r dash draw" pathLength="1" style="animation-delay:1s" d="M275,196 V120"/>
+          <g class="pop" style="animation-delay:1.1s"><circle cx="275" cy="158" r="13" fill="var(--ink)" stroke="var(--red)" stroke-width="1.5"/><path d="M269,152 L281,164 M281,152 L269,164" stroke="var(--red)" stroke-width="1.8"/></g>
+        </svg>
+        </div>
+        <div style="margin-top:12px;padding:12px 16px;border-left:2px solid var(--amber);background:rgba(242,177,52,.05)">
+          <p style="font-size:13.5px;color:var(--fg);line-height:1.5"><b style="color:var(--amber)">Anti-MDA guardrail:</b> generators emit <i>mechanics</i>, never essence. Correctness is defined by <b>synthetic fixture specs</b> — so a generator can never be written to make an app pass. <span style="color:var(--fg-dim)">A generator here never knows what a budget is.</span></p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 10 OUT OF THE TARPIT (essential/accidental split diagram) -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">Inspiration · Out of the Tarpit (Moseley &amp; Marks, 2006)</div>
+    <h2 class="r" style="margin-bottom:8px">Separate the <em>essential</em> from the <em>accidental</em>; push the accidental into infrastructure.</h2>
+    <div class="dgm r" style="max-width:940px;margin-top:10px">
+    <svg viewBox="0 0 940 250" role="img" aria-label="The Moseley and Marks split, mapped: essential state is Postgres under RLS (green), essential logic is near-pure handlers and workers guarded by chokepoints plus the census (green), and accidental complexity is the platform and generated ports, now machine-emitted (cyan). Accidental complexity that tries to live in an app is a census red.">
+      <!-- essential state -->
+      <g class="pop"><rect class="node node-g soft-g" x="20" y="40" width="280" height="120" rx="11"/><text class="cap" x="160" y="66" text-anchor="middle" style="fill:var(--green)">essential state</text><text class="lblg" x="160" y="100" text-anchor="middle" style="fill:var(--green)">Postgres · RLS</text><text class="lbl" x="160" y="128" text-anchor="middle">relations — ours</text><text class="lbl" x="160" y="146" text-anchor="middle">literally is</text></g>
+      <!-- essential logic -->
+      <g class="pop" style="animation-delay:.12s"><rect class="node node-g soft-g" x="330" y="40" width="280" height="120" rx="11"/><text class="cap" x="470" y="66" text-anchor="middle" style="fill:var(--green)">essential logic</text><text class="lblg" x="470" y="98" text-anchor="middle">handlers &amp; workers</text><text class="lbl" x="470" y="126" text-anchor="middle">near-pure · Go can't enforce</text><text class="lbl" x="470" y="144" text-anchor="middle">→ chokepoints + census substitute</text></g>
+      <!-- accidental complexity -->
+      <g class="pop" style="animation-delay:.24s"><rect class="node node-c soft" x="640" y="40" width="280" height="120" rx="11"/><text class="cap" x="780" y="66" text-anchor="middle" style="fill:var(--cyan)">accidental complexity</text><text class="lblg" x="780" y="98" text-anchor="middle" style="fill:var(--cyan)">platform + generated ports</text><text class="lbl" x="780" y="126" text-anchor="middle">"feeders and observers"</text><text class="lbl" x="780" y="144" text-anchor="middle">now machine-emitted</text></g>
+      <!-- the gate underline -->
+      <g class="pop" style="animation-delay:.4s"><rect x="640" y="192" width="280" height="42" rx="8" fill="none" stroke="var(--red)" stroke-width="1.3" class="dash"/><text class="cap" x="780" y="217" text-anchor="middle" style="fill:var(--red)">tries to live in an app → census RED</text></g>
+      <path class="edge edge-r dash draw" pathLength="1" style="animation-delay:.5s" d="M780,160 V192"/>
+    </svg>
+    </div>
+    <p class="dgcap r">The paper argued this as a <b>discipline</b>; the compiler frame makes it a <b>gate</b>. <span class="chip c" style="margin-left:8px">curtclifton.net/papers/MoseleyMarks06a.pdf</span></p>
+  </div>
+</section>
+
+<!-- 11 THE MONEY SLIDE: LLM failure modes → structural counters (2-col visual) -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">Why this shape · the thesis</div>
+    <h2 class="r" style="margin-bottom:14px">Every classic LLM failure mode meets a <em>structural</em> counter.</h2>
+    <div class="dgm r" style="max-width:1080px">
+    <svg viewBox="0 0 1080 340" role="img" aria-label="Five LLM failure modes on the left, each a red cross, meet a structural counter on the right, each a green check: hallucinated glue meets generated glue; forgetting the convention meets conventions as gates; inventing a side door meets a closed world; losing the thread meets one-declaration-one-interface tasks; and claiming done meets computed done.">
+      <defs><marker id="ah-fm" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" fill="none" stroke="var(--green)" stroke-width="1.3"/></marker></defs>
+      <text class="cap" x="235" y="22" text-anchor="middle" style="fill:var(--red)">LLM failure mode</text>
+      <text class="cap" x="810" y="22" text-anchor="middle" style="fill:var(--green)">structural counter</text>
+      <!-- row template: red x + label ... arrow ... green check + label -->
+      <!-- r1 -->
+      <g class="pop"><circle cx="40" cy="58" r="13" fill="var(--ink-3)" stroke="var(--red)" stroke-width="1.5"/><path d="M34,52 L46,64 M46,52 L34,64" stroke="var(--red)" stroke-width="1.8"/><text class="lbl" x="66" y="62">hallucinated glue code</text></g>
+      <path class="edge edge-g draw" pathLength="1" style="animation-delay:.3s" d="M470,58 H600" marker-end="url(#ah-fm)"/>
+      <g class="pop" style="animation-delay:.15s"><path d="M614,58 l7,7 l13,-15" stroke="var(--green)" fill="none" stroke-width="2"/><text class="lbl" x="648" y="62">glue is <tspan fill="var(--green)">generated</tspan> — nothing to hallucinate</text></g>
+      <!-- r2 -->
+      <g class="pop" style="animation-delay:.08s"><circle cx="40" cy="118" r="13" fill="var(--ink-3)" stroke="var(--red)" stroke-width="1.5"/><path d="M34,112 L46,124 M46,112 L34,124" stroke="var(--red)" stroke-width="1.8"/><text class="lbl" x="66" y="122">forgets the convention</text></g>
+      <path class="edge edge-g draw" pathLength="1" style="animation-delay:.38s" d="M470,118 H600" marker-end="url(#ah-fm)"/>
+      <g class="pop" style="animation-delay:.23s"><path d="M614,118 l7,7 l13,-15" stroke="var(--green)" fill="none" stroke-width="2"/><text class="lbl" x="648" y="122">conventions are <tspan fill="var(--green)">gates</tspan> — the env remembers</text></g>
+      <!-- r3 -->
+      <g class="pop" style="animation-delay:.16s"><circle cx="40" cy="178" r="13" fill="var(--ink-3)" stroke="var(--red)" stroke-width="1.5"/><path d="M34,172 L46,184 M46,172 L34,184" stroke="var(--red)" stroke-width="1.8"/><text class="lbl" x="66" y="182">invents a side door</text></g>
+      <path class="edge edge-g draw" pathLength="1" style="animation-delay:.46s" d="M470,178 H600" marker-end="url(#ah-fm)"/>
+      <g class="pop" style="animation-delay:.31s"><path d="M614,178 l7,7 l13,-15" stroke="var(--green)" fill="none" stroke-width="2"/><text class="lbl" x="648" y="182">world is <tspan fill="var(--green)">closed</tspan> — undeclared surface is a red</text></g>
+      <!-- r4 -->
+      <g class="pop" style="animation-delay:.24s"><circle cx="40" cy="238" r="13" fill="var(--ink-3)" stroke="var(--red)" stroke-width="1.5"/><path d="M34,232 L46,244 M46,232 L34,244" stroke="var(--red)" stroke-width="1.8"/><text class="lbl" x="66" y="242">loses the thread in a big repo</text></g>
+      <path class="edge edge-g draw" pathLength="1" style="animation-delay:.54s" d="M470,238 H600" marker-end="url(#ah-fm)"/>
+      <g class="pop" style="animation-delay:.39s"><path d="M614,238 l7,7 l13,-15" stroke="var(--green)" fill="none" stroke-width="2"/><text class="lbl" x="648" y="242">a task fits <tspan fill="var(--green)">one decl + one interface</tspan></text></g>
+      <!-- r5 -->
+      <g class="pop" style="animation-delay:.32s"><circle cx="40" cy="298" r="13" fill="var(--ink-3)" stroke="var(--red)" stroke-width="1.5"/><path d="M34,292 L46,304 M46,292 L34,304" stroke="var(--red)" stroke-width="1.8"/><text class="lbl" x="66" y="302">claims "done" when it isn't</text></g>
+      <path class="edge edge-g draw" pathLength="1" style="animation-delay:.62s" d="M470,298 H600" marker-end="url(#ah-fm)"/>
+      <g class="pop" style="animation-delay:.47s"><path d="M614,298 l7,7 l13,-15" stroke="var(--green)" fill="none" stroke-width="2"/><text class="lbl" x="648" y="302">done is <tspan fill="var(--green)">computed</tspan>, never claimed</text></g>
+    </svg>
+    </div>
+    <p class="dgcap r">An agent's writable surface shrinks to <b>declarations, interface impls, views, and tests</b>. The dangerous surface is generated away.</p>
+  </div>
+</section>
+
+<!-- 12 CONSEQUENCES / grid collapse + verbatim ADR quote -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">Consequences</div>
+    <h2 class="r" style="margin-bottom:8px">Hand-written surface collapses from <em>apps × planes</em> to <em>apps + planes</em>.</h2>
+    <div class="grid2" style="margin-top:14px;grid-template-columns:1.15fr .85fr">
+      <div class="dgm r" style="max-width:640px">
+      <svg viewBox="0 0 640 260" role="img" aria-label="On the left, a 4-by-4 grid of red cells: apps times planes, N by M hand copies. It collapses to the right into a single green row plus a single green column: apps plus planes, each plane declared once and generated.">
+        <defs><marker id="ah-col" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6" fill="none" stroke="var(--cyan)" stroke-width="1.5"/></marker></defs>
+        <text class="cap" x="130" y="24" text-anchor="middle" style="fill:var(--red)">apps × planes — N×M hand copies</text>
+        <g>
+          <g class="pop"><rect class="node node-r soft-r" x="40" y="40" width="42" height="32" rx="4"/></g>
+          <g class="pop" style="animation-delay:.03s"><rect class="node node-r soft-r" x="88" y="40" width="42" height="32" rx="4"/></g>
+          <g class="pop" style="animation-delay:.06s"><rect class="node node-r soft-r" x="136" y="40" width="42" height="32" rx="4"/></g>
+          <g class="pop" style="animation-delay:.09s"><rect class="node node-r soft-r" x="184" y="40" width="42" height="32" rx="4"/></g>
+          <g class="pop" style="animation-delay:.04s"><rect class="node node-r soft-r" x="40" y="78" width="42" height="32" rx="4"/></g>
+          <g class="pop" style="animation-delay:.07s"><rect class="node node-r soft-r" x="88" y="78" width="42" height="32" rx="4"/></g>
+          <g class="pop" style="animation-delay:.10s"><rect class="node node-r soft-r" x="136" y="78" width="42" height="32" rx="4"/></g>
+          <g class="pop" style="animation-delay:.13s"><rect class="node node-r soft-r" x="184" y="78" width="42" height="32" rx="4"/></g>
+          <g class="pop" style="animation-delay:.08s"><rect class="node node-r soft-r" x="40" y="116" width="42" height="32" rx="4"/></g>
+          <g class="pop" style="animation-delay:.11s"><rect class="node node-r soft-r" x="88" y="116" width="42" height="32" rx="4"/></g>
+          <g class="pop" style="animation-delay:.14s"><rect class="node node-r soft-r" x="136" y="116" width="42" height="32" rx="4"/></g>
+          <g class="pop" style="animation-delay:.17s"><rect class="node node-r soft-r" x="184" y="116" width="42" height="32" rx="4"/></g>
+          <g class="pop" style="animation-delay:.12s"><rect class="node node-r soft-r" x="40" y="154" width="42" height="32" rx="4"/></g>
+          <g class="pop" style="animation-delay:.15s"><rect class="node node-r soft-r" x="88" y="154" width="42" height="32" rx="4"/></g>
+          <g class="pop" style="animation-delay:.18s"><rect class="node node-r soft-r" x="136" y="154" width="42" height="32" rx="4"/></g>
+          <g class="pop" style="animation-delay:.21s"><rect class="node node-r soft-r" x="184" y="154" width="42" height="32" rx="4"/></g>
+        </g>
+        <path class="edge edge-c draw" pathLength="1" style="animation-delay:.55s" d="M250,112 H340" marker-end="url(#ah-col)"/>
+        <text class="cap" x="500" y="24" text-anchor="middle" style="fill:var(--green)">apps + planes — declared once</text>
+        <g class="pop" style="animation-delay:.75s">
+          <rect class="node node-g soft-g" x="380" y="40" width="42" height="32" rx="4"/><rect class="node node-g soft-g" x="428" y="40" width="42" height="32" rx="4"/><rect class="node node-g soft-g" x="476" y="40" width="42" height="32" rx="4"/><rect class="node node-g soft-g" x="524" y="40" width="42" height="32" rx="4"/>
+          <rect class="node node-g soft-g" x="380" y="78" width="42" height="108" rx="4"/>
+          <text class="cap" x="401" y="206" text-anchor="middle">apps</text>
+          <text class="cap" x="510" y="206" text-anchor="middle">planes (generated)</text>
+        </g>
+      </svg>
+      </div>
+      <div class="quote r">The result targets agentic development directly: the world is closed, a side door is a red, and done is computed, never claimed.
+        <div class="src">— ADR 0022, verbatim</div>
+      </div>
+    </div>
+    <p class="dgcap r">A new plane ships with: syntax in the registry, semantic checks, a backend, totality + both-direction coverage, and a link-time audit. "Add a grammar" now has a <b>defined contract.</b></p>
+  </div>
+</section>
+
+<!-- 13 FUTURE R&D (preserved verbatim) -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r" style="color:var(--amber)">Future R&amp;D · where this goes next</div>
+    <h2 class="r">Open frontiers on the compiler frame.</h2>
+    <div class="cards" style="margin-top:26px">
+      <div class="card rnd r"><h3>① Session types for sockets</h3><p>Message-<i>sequence</i> typing for <code style="font-family:var(--mono)">x-ws</code> — today frames are typed but ordering is app logic. Recorded as a future candidate; would make protocol misuse a compile error.</p></div>
+      <div class="card rnd r"><h3>② Effect systems</h3><p>A real effect discipline over the chokepoints, so "this handler may touch the network" is in the type, not the review. Disproportionate for Go today — revisit as tooling matures.</p></div>
+      <div class="card rnd r"><h3>③ Census-as-coverage</h3><p>A live "type-coverage %" dashboard per plane, trended over time — the substrate's own progress bar toward a fully-declared world.</p></div>
+      <div class="card rnd r"><h3>④ Agent-proposed planes</h3><p>An agent that mines census hotspots (recurring <code style="font-family:var(--mono)">rawsql</code> shapes) and <i>drafts the next grammar</i> — the plane-collapse loop, self-driven.</p></div>
+      <div class="card rnd r"><h3>⑤ Generator verification</h3><p>Property-based / formal proof that a backend is a faithful transform of its fixtures — raising anti-MDA from convention to theorem.</p></div>
+      <div class="card rnd r"><h3>⑥ Cross-repo substrate</h3><p>Export the grammar registry + census as a reusable compiler others can target — the substrate as a product, not just an internal invariant.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 14 CLOSE / COLOPHON (preserved) -->
+<section class="slide">
+  <div class="wide">
+    <div class="kicker r">Colophon · sources &amp; further reading</div>
+    <h2 class="r" style="margin-bottom:24px">Read the primary sources.</h2>
+    <div class="res r">
+      <div class="ri"><span class="n">01</span><span class="t">ADR 0017 — The TEA substrate</span><span class="d">docs/adr/0017</span></div>
+      <div class="ri"><span class="n">02</span><span class="t">ADR 0022 — The substrate is a compiler; the platform is its runtime</span><span class="d">docs/adr/0022</span></div>
+      <div class="ri"><span class="n">03</span><span class="t">ADR 0028 — The plane-collapse method</span><span class="d">docs/adr/0028 · next deck</span></div>
+      <div class="ri"><span class="n">04</span><span class="t">The Elm Architecture</span><span class="d">guide.elm-lang.org</span></div>
+      <div class="ri"><span class="n">05</span><span class="t">Out of the Tarpit — Moseley &amp; Marks (2006)</span><span class="d">Functional Relational Programming</span></div>
+      <div class="ri"><span class="n">06</span><span class="t">Compilers: Principles, Techniques &amp; Tools — the stage model</span><span class="d">Aho · Lam · Sethi · Ullman</span></div>
+    </div>
+    <p class="lead r" style="margin-top:30px">The platform is <strong>ONE spec-declared substrate</strong>. A route or capability with no registered home is a bypass, not a feature — find its grammar, or design the missing one.<span class="blink"></span></p>
+  </div>
+</section>
+
+<script>
+const slides=[...document.querySelectorAll('.slide')];
+let i=0; const tot=slides.length;
+document.getElementById('tot').textContent=String(tot).padStart(2,'0');
+function show(n){
+  i=Math.max(0,Math.min(tot-1,n));
+  slides.forEach((s,k)=>s.classList.toggle('active',k===i));
+  document.getElementById('cur').textContent=String(i+1).padStart(2,'0');
+  document.getElementById('railfill').style.width=((i+1)/tot*100)+'%';
+  location.hash=i+1;
+}
+function next(){show(i+1)} function prev(){show(i-1)}
+addEventListener('keydown',e=>{
+  if(['ArrowRight','ArrowDown',' ','PageDown'].includes(e.key)){e.preventDefault();next()}
+  else if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key)){e.preventDefault();prev()}
+  else if(e.key==='Home'){show(0)} else if(e.key==='End'){show(tot-1)}
+  else if(e.key==='f'){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}
+});
+addEventListener('click',e=>{ if(e.target.closest('a'))return; e.clientX < innerWidth*0.28 ? prev() : next(); });
+show((parseInt(location.hash.slice(1))||1)-1);
+</script>
+</body>
+</html>
